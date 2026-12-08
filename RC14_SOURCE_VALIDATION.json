@@ -1,0 +1,22 @@
+{
+  "passed": true,
+  "source_files": 134,
+  "languages_checked": 8,
+  "actual_item_art_references": 427,
+  "actual_card_hd_art_references": 316,
+  "actual_local_image_open": 2,
+  "actual_popouts_opened": 4,
+  "real_game_process": false,
+  "catalog_counts": {
+    "items": 427,
+    "cards": 316,
+    "boosters": 35,
+    "quest_definitions": 9,
+    "test_profiles": 89
+  },
+  "payment_gate_source_check": {
+    "missions_with_explicit_payment_items": 3,
+    "derived_profile_gate_missions": 2,
+    "live_validated": false
+  }
+}

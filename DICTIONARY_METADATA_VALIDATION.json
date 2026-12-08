@@ -1,0 +1,64 @@
+{
+  "source_dll_sha256": "324fc5e1fdaef5b56e75a1974ee130c48e72e593e130f5f6683401cf94c15b56",
+  "source_metadata_sha256": "4a42c67413f8cc0d2cc1fa29e43658f0669656c48d1443f22e471d2fe4bca3d0",
+  "export_evidence": {
+    "il2cpp_class_get_fields": {
+      "rva": "0x397820",
+      "implementation_rva": "0x384fd0",
+      "fields_pointer_offset": "0x80",
+      "field_count_offset": "0x124",
+      "field_info_stride": 32
+    },
+    "il2cpp_class_num_fields": {
+      "rva": "0x3979d0",
+      "implementation_rva": "0x385f10",
+      "field_count_offset": "0x124"
+    },
+    "il2cpp_field_get_name": {
+      "rva": "0x3857d0",
+      "implementation_rva": "0x11f80",
+      "name_pointer_offset": "0x0"
+    },
+    "il2cpp_field_get_parent": {
+      "rva": "0x397870",
+      "implementation_rva": "0x7cc00",
+      "parent_pointer_offset": "0x10"
+    },
+    "il2cpp_field_get_offset": {
+      "rva": "0x397b50",
+      "implementation_rva": "0x341d40",
+      "field_offset_offset": "0x18"
+    },
+    "il2cpp_class_get_element_class": {
+      "rva": "0x3977f0",
+      "implementation_rva": "0x2bf0e0",
+      "element_class_pointer_offset": "0x40"
+    },
+    "il2cpp_class_value_size": {
+      "rva": "0x3979f0",
+      "implementation_rva": "0x387460",
+      "boxed_size_offset": "0xf8",
+      "unboxed_subtract": 16
+    }
+  },
+  "dictionary_declared_fields": [
+    "_buckets",
+    "_entries",
+    "_count",
+    "_freeList",
+    "_freeCount",
+    "_version",
+    "_comparer",
+    "_keys",
+    "_values",
+    "_syncRoot"
+  ],
+  "entry_declared_fields": {
+    "hashCode": "Int32",
+    "next": "Int32",
+    "key": "generic",
+    "value": "generic"
+  },
+  "live_field_layout_verified": false,
+  "note": "Export bodies inspected in user-provided DLL; no methods executed. Generic field positions are read at runtime. Simulated tests do not establish native runtime validity."
+}

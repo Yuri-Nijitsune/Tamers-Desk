@@ -1,0 +1,31 @@
+Tamers Desk Beta v1.0.1 – Animated Live Team
+
+.......................................................................................................................................................................................................................................................................................................................................
+----------------------------------------------------------------------
+Ran 327 tests in 15.245s
+
+OK
+
+...........................................
+----------------------------------------------------------------------
+Ran 43 tests in 17.245s
+
+OK
+
+Isolierter Start:
+{
+  "version": "1.0.1-beta",
+  "frozen": false,
+  "platform": "Linux",
+  "bits": 64,
+  "checks": [
+    "imports",
+    "sqlite_and_app",
+    "pillow_tk",
+    "side_panels",
+    "desk_assets_and_bridge"
+  ],
+  "ok": true
+}
+
+Echte Metadaten aus Team_Sprites_JSON.zip, pack_inicio.json und Profilarchiven: 19 Profile × 8 Richtungen × 3 Aktionsanforderungen erfolgreich mit synthetischen Test-PNGs. 4 flache Profilordner nutzen Idle-Standbild bzw. gemeinsame Bildfolge. Keine realen Grafikdateien getestet. Native Windows-EXE/Feldtest ausstehend.

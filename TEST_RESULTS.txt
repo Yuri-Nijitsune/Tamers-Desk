@@ -1,0 +1,7 @@
+Tamers Desk Beta v1.0.4 – Activity Intelligence & Battle Statistics
+Linux: 342 unit tests passed (including 6 activity intelligence tests).
+Linux Xvfb: 45 GUI tests passed (including activity history window and countdown).
+Final catalogue projection checked against the provided V15 sources after adding server group-name priority: 150 definitions, 137 enabled, all six leader groups resolved.
+Previous real activity test reports used locally to replay classification: Seiryu Leader group 3 (full group match); WereGarurumon NPC candidate; Pharaohmon NPC/Raid ambiguity retained.
+Windows executable build, Windows DPI and live game field test not performed.
+No tester data or game assets added to builder.

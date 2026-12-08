@@ -1,0 +1,50 @@
+Tamers Desk Beta v1.0.4 – Asuka | Windows x64
+
+DE: ZIP vollständig entpacken. TamersDesk.exe starten; _internal behalten.
+Settings: Nickname und vollständigen PranexWorld-Clientordner wählen, speichern.
+Team Zone und Live Battle öffnen, Initialscan abwarten. Tools & Diagnostics >
+Open advanced Tamers Desk controls: bisherige Oberfläche und Feldtestmarkierungen.
+Export Logs erzeugt nach Vorschau ein lokales ZIP. Kein automatischer Versand.
+
+EN: Extract the entire ZIP; run TamersDesk.exe; keep _internal.
+Settings: nickname and full PranexWorld client folder; save and wait for scan.
+Open Team Zone and Live Battle. Tools & Diagnostics > Open advanced Tamers Desk
+controls opens the existing interface (same reader). Export Logs is local only.
+
+ES: Extrae todo el ZIP; ejecuta TamersDesk.exe; conserva _internal.
+Settings: apodo y carpeta completa del cliente; guarda y espera el escaneo.
+Team Zone y Live Battle muestran los datos disponibles. Tools & Diagnostics >
+Open advanced Tamers Desk controls abre la interfaz anterior. Export Logs es local.
+
+PT: Extraia todo o ZIP; execute TamersDesk.exe; mantenha _internal.
+Settings: apelido e pasta completa do cliente; salve e aguarde o scan.
+Team Zone e Live Battle exibem os dados disponíveis. Tools & Diagnostics >
+Open advanced Tamers Desk controls abre a interface anterior. Export Logs é local.
+
+First beta based on RC15. New interface English. Some live features experimental.
+--demo = synthetic data, no process access; --offline = empty views.
+--legacy = old interface only. Do not start two separate live instances.
+No Python required for packaged Windows app. No game files bundled. Read-only.
+All data: %LOCALAPPDATA%\TamersDesk. UI: ui\settings.json.
+Close the previous version before first launch; existing data is copied once.
+Old data folders remain untouched as backups.
+Digi-API portraits: Digipedia > Import / update Digipedia portraits > import in advanced settings.
+External portraits are used in Digipedia only, not Team or Live Battle.
+Unsigned; Windows build and actual game field test required.
+
+RC13.3: Inventory, My Collection, My Decks and Quest Journal show experimental
+live candidates from validated, version-specific references. Unknown is not zero.
+Deckbox: local PNG artwork; wishlist and local deck plans retained. Open game
+card menu, open booster, compare quantities. Buy/sell items with a short pause.
+Battle: typed HUD controller path with existing fallback; test normal, fishing
+and kicking encounters and map recovery after rewards. Export logs locally.
+See README_DE.md in the build kit for detailed field-test instructions.
+
+ACTIVITY FIELD TEST (Beta v1.0.3)
+Enable Battle Reader. Open Activity Calendar and choose a Leader, Raid or NPC Boss.
+Start before fight; wait for Baseline saved. Fight, collect rewards, wait for
+stable reader and click Finish after reward. Confirm victory and reward separately.
+Repeat for each activity. Export diagnostics, enable Include activity test reports,
+Preview and Export. No automatic upload. Personal cooldowns remain unverified.
+
+Activity Calendar > Battle history: automatic read-only observations, manual confirmation, local cooldown estimates. Enable Battle Reader and include activity reports in diagnostic export.

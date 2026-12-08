@@ -1,0 +1,43 @@
+﻿
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# Build outputs
+/build/
+/dist/
+*.exe
+*.zip
+
+# Runtime data
+logs/
+activity_history/
+activity_tests/
+diagnostics/
+*.jsonl
+*.log
+
+# Local databases
+*.sqlite
+*.sqlite3
+*.db
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets.json
+
+# IDE
+.vscode/
+.idea/
+
+# Windows
+Thumbs.db
+Desktop.ini
+

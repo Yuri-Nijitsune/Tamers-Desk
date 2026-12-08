@@ -1,0 +1,42 @@
+{
+  "source_json_files": 294,
+  "world": {
+    "source_version": 15,
+    "profiles": 152,
+    "enemies": 264,
+    "groups": 407,
+    "techniques": 688,
+    "evolutions": 59,
+    "maps": 203,
+    "assignments": 12096,
+    "encounter_stages": 172,
+    "training_types": 24,
+    "source_policy": "authoritative_pranex_table_else_local_id_overlay",
+    "signature_verified": false
+  },
+  "map_masks_candidates": 188,
+  "map_hd_paths": 203,
+  "map_static_markers": 941,
+  "items": 427,
+  "cards": 316,
+  "languages": [
+    "en",
+    "de",
+    "es",
+    "pt",
+    "pt-BR",
+    "fr",
+    "it",
+    "zh-Hans",
+    "zh-Hant"
+  ],
+  "actual_map_pngs_tested": false,
+  "live_game_tested": false,
+  "sqlite_import": {
+    "files": 294,
+    "adapter_records": 3724,
+    "projection_matches": true,
+    "map_hint_verified": true,
+    "fixture_exe": true
+  }
+}

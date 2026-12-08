@@ -1,0 +1,38 @@
+{
+  "gameassembly_sha256": "324fc5e1fdaef5b56e75a1974ee130c48e72e593e130f5f6683401cf94c15b56",
+  "metadata_sha256": "4a42c67413f8cc0d2cc1fa29e43658f0669656c48d1443f22e471d2fe4bca3d0",
+  "build": "7e955cb53b2a10b25efa9e78da6ca8531c84ed35e00989a95150a1e088c22e01",
+  "static_field_data_export": {
+    "rva": "0x2450",
+    "machine_code": "48 8b 81 b8 00 00 00 c3",
+    "static_fields_offset": "0xb8"
+  },
+  "evidence": "DLL metadata usage tokens; actual runtime class and static values require verification",
+  "slots": {
+    "ClienteOnline": {
+      "rva": "0x3a8f688",
+      "token": "0x2000971d",
+      "namespace": "Dw3.Online"
+    },
+    "ServiciosColeccionCartas": {
+      "rva": "0x3a9bcb8",
+      "token": "0x2000e3f3",
+      "namespace": "Dw3.Cartas.Nucleo"
+    },
+    "AlmacenCartas": {
+      "rva": "0x3a77578",
+      "token": "0x20008b4f",
+      "namespace": "Dw3.Cartas.Nucleo"
+    },
+    "PeleaCartasCampo": {
+      "rva": "0x3a7a9f8",
+      "token": "0x2000d2d9",
+      "namespace": "Dw3.Cartas"
+    },
+    "ReporteBugHud": {
+      "rva": "0x3a90270",
+      "token": "0x2000de93",
+      "namespace": "Dw3.Hud"
+    }
+  }
+}

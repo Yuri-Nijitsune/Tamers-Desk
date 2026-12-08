@@ -1,0 +1,197 @@
+{
+  "metadata_json_files": 214,
+  "indexed_png_files": 3382,
+  "profiles": [
+    {
+      "profile": 0,
+      "species": 383,
+      "kind": "atlas",
+      "directions": {
+        "Idle": 8,
+        "Walk": 8,
+        "Run": 8
+      }
+    },
+    {
+      "profile": 1,
+      "species": 385,
+      "kind": "atlas",
+      "directions": {
+        "Idle": 8,
+        "Walk": 8,
+        "Run": 8
+      }
+    },
+    {
+      "profile": 2,
+      "species": 384,
+      "kind": "atlas",
+      "directions": {
+        "Idle": 8,
+        "Walk": 8,
+        "Run": 8
+      }
+    },
+    {
+      "profile": 3,
+      "species": 3,
+      "kind": "atlas",
+      "directions": {
+        "Idle": 8,
+        "Walk": 8,
+        "Run": 8
+      }
+    },
+    {
+      "profile": 4,
+      "species": 145,
+      "kind": "atlas",
+      "directions": {
+        "Idle": 8,
+        "Walk": 8,
+        "Run": 8
+      }
+    },
+    {
+      "profile": 5,
+      "species": 366,
+      "kind": "atlas",
+      "directions": {
+        "Idle": 8,
+        "Walk": 8,
+        "Run": 8
+      }
+    },
+    {
+      "profile": 6,
+      "species": 373,
+      "kind": "atlas",
+      "directions": {
+        "Idle": 8,
+        "Walk": 8,
+        "Run": 8
+      }
+    },
+    {
+      "profile": 7,
+      "species": 31,
+      "kind": "atlas",
+      "directions": {
+        "Idle": 8,
+        "Walk": 8,
+        "Run": 8
+      }
+    },
+    {
+      "profile": 55,
+      "species": 1055,
+      "kind": "custom",
+      "directions": {
+        "Idle": 8,
+        "Walk": 8,
+        "Run": 8
+      }
+    },
+    {
+      "profile": 56,
+      "species": 1056,
+      "kind": "custom",
+      "directions": {
+        "Idle": 8,
+        "Walk": 8,
+        "Run": 8
+      }
+    },
+    {
+      "profile": 57,
+      "species": 1057,
+      "kind": "custom",
+      "directions": {
+        "Idle": 8,
+        "Walk": 8,
+        "Run": 8
+      }
+    },
+    {
+      "profile": 59,
+      "species": 1059,
+      "kind": "custom",
+      "directions": {
+        "Idle": 8,
+        "Walk": 8,
+        "Run": 8
+      }
+    },
+    {
+      "profile": 60,
+      "species": 1060,
+      "kind": "custom",
+      "directions": {
+        "Idle": 8,
+        "Walk": 8,
+        "Run": 8
+      }
+    },
+    {
+      "profile": 61,
+      "species": 1061,
+      "kind": "custom",
+      "directions": {
+        "Idle": 8,
+        "Walk": 8,
+        "Run": 8
+      }
+    },
+    {
+      "profile": 63,
+      "species": 1063,
+      "kind": "custom",
+      "directions": {
+        "Idle": 8,
+        "Walk": 8,
+        "Run": 8
+      }
+    },
+    {
+      "profile": 74,
+      "species": 1074,
+      "kind": "custom",
+      "directions": {
+        "Idle": 8,
+        "Walk": 8,
+        "Run": 8
+      }
+    },
+    {
+      "profile": 78,
+      "species": 1078,
+      "kind": "custom",
+      "directions": {
+        "Idle": 8,
+        "Walk": 8,
+        "Run": 8
+      }
+    },
+    {
+      "profile": 98,
+      "species": 1098,
+      "kind": "custom",
+      "directions": {
+        "Idle": 8,
+        "Walk": 8,
+        "Run": 8
+      }
+    },
+    {
+      "profile": 146,
+      "species": 1146,
+      "kind": "custom",
+      "directions": {
+        "Idle": 8,
+        "Walk": 8,
+        "Run": 8
+      }
+    }
+  ],
+  "note": "Real metadata and paths, generated stand-in PNGs; not actual sprite graphics."
+}

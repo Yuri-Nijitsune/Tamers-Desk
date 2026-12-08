@@ -1,0 +1,36 @@
+Tamers Desk Beta v1.0 — validation
+
+RC15 baseline; only version label, startup help, build output message and documentation changed.
+
+Unit tests (Linux):
+..................................................................................................................................................................................................................................................................................................................................
+----------------------------------------------------------------------
+Ran 322 tests in 15.018s
+
+OK
+
+GUI tests (Linux / Xvfb):
+..........................................
+----------------------------------------------------------------------
+Ran 42 tests in 17.809s
+
+OK
+
+Isolated source startup:
+{
+  "version": "1.0-beta",
+  "frozen": false,
+  "platform": "Linux",
+  "bits": 64,
+  "checks": [
+    "imports",
+    "sqlite_and_app",
+    "pillow_tk",
+    "side_panels",
+    "desk_assets_and_bridge"
+  ],
+  "ok": true
+}
+
+All 364 tests passed. No native Windows executable or live game process tested here.
+RC15 source validation remains applicable to the unchanged reader/catalog code; see RC15_SOURCE_VALIDATION.json and TEST_RESULTS_RC15_HISTORY.txt.

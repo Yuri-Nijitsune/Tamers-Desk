@@ -1,0 +1,75 @@
+{
+  "passed": true,
+  "source_files": 134,
+  "sqlite_import_seconds_linux_isolated": 2.297,
+  "cache_reuse": "installation_index",
+  "languages_checked": 8,
+  "actual_item_art_references": 427,
+  "actual_card_hd_art_references": 316,
+  "actual_local_image_open": 2,
+  "actual_popouts_opened": 4,
+  "catalog": {
+    "source_version": 15,
+    "signature_verified": false,
+    "items": 427,
+    "equipment": 278,
+    "equipment_sets": 8,
+    "item_shops": 31,
+    "item_sources": 254,
+    "cards": 316,
+    "boosters": 35,
+    "invalid_boosters": 0,
+    "card_rival_variants": 170,
+    "card_effects": 60,
+    "card_shop_entries": 24,
+    "quest_definitions": 9,
+    "quest_source_conflicts": 0,
+    "quest_acceptance_flags_evidenced": 7,
+    "quest_claim_flags_evidenced": 1,
+    "quest_explicit_objective_flags": 11,
+    "test_profiles": 89,
+    "map_names": 240,
+    "fishing_catalog_stages": 38,
+    "fishing_script_linked_stages": 38,
+    "field_conditions": 120,
+    "campo_present": true,
+    "field_counts": {
+      "ladder_endpoints": 368,
+      "jumps": 61,
+      "tree_objects": 857,
+      "fishing_points": 168
+    },
+    "source_files": 134,
+    "ownership_verified": false,
+    "quest_progress_verified": false
+  },
+  "sample_map_0x21d": {
+    "ladder_endpoints": 4,
+    "tree_objects": 38,
+    "fishing_points": 10,
+    "fishing_candidates": [
+      {
+        "name": "Cardmon",
+        "level": 12,
+        "group": 328,
+        "enemy_definition_id": 458,
+        "source": "Catalog/script match; not live verified"
+      },
+      {
+        "name": "Coelamon",
+        "level": 8,
+        "group": 54,
+        "enemy_definition_id": 49,
+        "source": "Catalog/script match; not live verified"
+      }
+    ]
+  },
+  "sample_map_0x23c_name": "Ätherdschungel",
+  "sample_item_43": {
+    "name": "Powerladung",
+    "buy_price": 25,
+    "sell_price": 12,
+    "stack_limit": 5
+  },
+  "real_game_process": false
+}

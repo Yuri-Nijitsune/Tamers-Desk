@@ -1,0 +1,75 @@
+Tamers Desk RC15 — validation
+
+322 unit tests and 42 GUI tests passed (Linux / Xvfb).
+..................................................................................................................................................................................................................................................................................................................................
+----------------------------------------------------------------------
+Ran 322 tests in 15.463s
+
+OK
+..........................................
+----------------------------------------------------------------------
+Ran 42 tests in 17.392s
+
+OK
+
+Isolated source startup:
+{
+  "version": "0.7.0-rc15",
+  "frozen": false,
+  "platform": "Linux",
+  "bits": 64,
+  "checks": [
+    "imports",
+    "sqlite_and_app",
+    "pillow_tk",
+    "side_panels",
+    "desk_assets_and_bridge"
+  ],
+  "ok": true
+}
+
+Actual provided JSON source validation:
+{
+  "source_json_files": 294,
+  "world": {
+    "source_version": 15,
+    "profiles": 152,
+    "enemies": 264,
+    "groups": 407,
+    "techniques": 688,
+    "evolutions": 59,
+    "maps": 203,
+    "assignments": 12096,
+    "encounter_stages": 172,
+    "training_types": 24,
+    "source_policy": "authoritative_pranex_table_else_local_id_overlay",
+    "signature_verified": false
+  },
+  "map_masks_candidates": 188,
+  "map_hd_paths": 203,
+  "map_static_markers": 941,
+  "items": 427,
+  "cards": 316,
+  "languages": [
+    "en",
+    "de",
+    "es",
+    "pt",
+    "pt-BR",
+    "fr",
+    "it",
+    "zh-Hans",
+    "zh-Hant"
+  ],
+  "actual_map_pngs_tested": false,
+  "live_game_tested": false,
+  "sqlite_import": {
+    "files": 294,
+    "adapter_records": 3724,
+    "projection_matches": true,
+    "map_hint_verified": true,
+    "fixture_exe": true
+  }
+}
+
+Map PNG tests used synthetic local images. No real Windows game process, actual local PNGs or native executable tested.
