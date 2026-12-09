@@ -33,7 +33,8 @@ class StartupIndexTests(unittest.TestCase):
     def test_full_check_catches_content_change(self):
         self.raw.write_text('{"a":2}');self.assertEqual(self.update(True)['modified'],1)
     def test_cache_write_failure_keeps_database(self):
-        self.raw.write_text('{"a":2}')
+        # Change the file size so detection does not depend on timestamp resolution.
+        self.raw.write_text('{"a":20}')
         with patch.object(core,'atomic_json',side_effect=PermissionError):r=self.update()
         self.assertTrue(r['changed']);self.assertFalse(r['index_saved']);self.assertEqual(self.update()['cache_mode'],'full_check')
 
