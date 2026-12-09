@@ -1,5 +1,11 @@
 # Changelog
 
+## Beta v1.0.5.1 — Reader build compatibility
+
+- Require build-specific evidence before opening the read-only Windows backend. Retain the historical profile and identify the observed 0.2.7 build as unsupported.
+- Distinguish process detection and reader connection, report component compatibility, and keep new session caches scoped to the build.
+- Confirm catalog v18 works with the 0.2.7 static index and projections even with the native reader unavailable.
+
 ## Beta v1.0.5 — PranexWorld 0.2.7 compatibility
 
 - Select static catalogs by the configured installation's data fingerprint and report compatibility and fallback in diagnostics.

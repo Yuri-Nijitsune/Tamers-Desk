@@ -75,8 +75,13 @@ class Desk:
         c.create_text(*self.xy(341,177),text=headline[:35],anchor='w',fill=TEXT,font=self.font(12,True))
         for i,r in enumerate(news[:4]):c.create_text(*self.xy(343,207+i*17),text='▪ '+r.get('title','')[:34],anchor='w',fill='#C6D9EB',font=self.font(9))
         if not news:c.create_text(*self.xy(343,208),text='Connect a news provider',anchor='w',fill=MUTED,font=self.font(9))
-        c.create_rectangle(*self.rect((0,528,887,563)),fill='#122847',outline='');conn=self.snapshot.get('connection',{});mode=self.snapshot.get('mode','offline');team=self.snapshot.get('team',[]) or [];status='DEMO MODE' if mode=='demo' else ('GAME CONNECTED' if conn.get('connected') else 'GAME DETECTED' if self.snapshot.get('reader_progress',{}).get('busy') else 'GAME DISCONNECTED');
-        c.create_text(*self.xy(15,536),text=status,anchor='w',font=self.font(10,True),fill=GOLD if mode=='demo' else MINT if conn.get('connected') else '#E590A9')
+        c.create_rectangle(*self.rect((0,528,887,563)),fill='#122847',outline='')
+        conn=self.snapshot.get('connection',{});mode=self.snapshot.get('mode','offline');team=self.snapshot.get('team',[]) or []
+        reader=self.snapshot.get('reader',{})
+        connected=reader.get('connection_validated',conn.get('connected'))
+        detected=reader.get('process_detected',self.snapshot.get('reader_progress',{}).get('busy'))
+        status='DEMO MODE' if mode=='demo' else 'GAME CONNECTED' if connected else 'GAME DETECTED' if detected else 'GAME DISCONNECTED'
+        c.create_text(*self.xy(15,536),text=status,anchor='w',font=self.font(10,True),fill=GOLD if mode=='demo' else MINT if connected else '#E590A9')
         c.create_text(*self.xy(175,536),text='Area: '+str(conn.get('area') or '—')[:28],anchor='w',font=self.font(9),fill='#C5DEF2');c.create_text(*self.xy(380,536),text='Team: '+(' / '.join(str(x.get('name','?')) for x in team) or '—')[:45],anchor='w',font=self.font(9),fill='#C5DEF2')
         unread=sum(r.get('id') not in self.state.data['read_news'] for r in news);c.create_text(*self.xy(690,536),text=f'News: {unread} unread',anchor='w',font=self.font(9),fill='#C5DEF2')
         msg=self.snapshot.get('status',{}).get('last_action') or self.status_message
@@ -203,7 +208,9 @@ class Desk:
         if new!=self.snapshot:
             old=self.snapshot;self.snapshot=new
             def identity(rows):return [(r.get('id'),r.get('name'),r.get('level'),r.get('asset'),r.get('species_id')) for r in rows or []]
-            if hasattr(self,'canvas') and (any(new.get(f)!=old.get(f) for f in ('mode','connection','news','status','image_revision')) or identity(new.get('team'))!=identity(old.get('team')) or bool(new.get('reader_progress',{}).get('busy'))!=bool(old.get('reader_progress',{}).get('busy'))):self.draw_desk()
+            reader_keys=('process_detected','connection_validated')
+            reader_changed=any(new.get('reader',{}).get(k)!=old.get('reader',{}).get(k) for k in reader_keys)
+            if hasattr(self,'canvas') and (reader_changed or any(new.get(f)!=old.get(f) for f in ('mode','connection','news','status','image_revision')) or identity(new.get('team'))!=identity(old.get('team')) or bool(new.get('reader_progress',{}).get('busy'))!=bool(old.get('reader_progress',{}).get('busy'))):self.draw_desk()
             if new.get('reader_progress')!=old.get('reader_progress') and hasattr(self,'canvas'):self.draw_reader_progress()
             deps={'Rankings':['rankings'],'News & Updates':['news'],'Activity Calendar':['activities','activity_test','activity_ready','activity_catalog_ready'],'Digipedia':['digimon','team','portrait_revision','world_revision'],'Inventory':['inventory'],'Quest Journal':['quests','journal_scope','quest_live_candidate'],'World Map':['map'],'Deckbox':['cards','boosters','deck_rules','card_collection'],'Tools & Diagnostics':['status','connection','modules','databases','logs','reader'],'Live Battle':['battle','connection'],'Team Zone':['team'],'Settings':[]}
             for k,v in list(self.views.items()):

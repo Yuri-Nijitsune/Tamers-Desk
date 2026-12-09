@@ -45,11 +45,11 @@ environment or smoke-test report.
 
 1. From the approved release commit on `main`, create and push a version tag
    matching the application version in `companion/__init__.py`. For example,
-   for application version `1.0.5-beta`, the tag is `v1.0.5-beta`.
+   for application version `1.0.5.1-beta`, the tag is `v1.0.5.1-beta`.
 
    ```sh
-   git tag -a v1.0.5-beta -m "Tamers Desk v1.0.5-beta"
-   git push origin refs/tags/v1.0.5-beta
+   git tag -a v1.0.5.1-beta -m "Tamers Desk v1.0.5.1-beta"
+   git push origin refs/tags/v1.0.5.1-beta
    ```
 
 2. Open the tag's Actions run. Download the package after the Windows job

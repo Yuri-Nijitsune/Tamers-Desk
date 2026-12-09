@@ -1,6 +1,6 @@
 # Tamers Desk
 
-Current release **Beta v1.0.5**. Tamers Desk is a desktop companion for PranexWorld. Windows x64 is the primary target. Linux supports source development and compatible automated tests.
+Current release **Beta v1.0.5.1**. Tamers Desk is a desktop companion for PranexWorld. Windows x64 is the primary target. Linux supports source development and compatible automated tests.
 
 The Asuka Desk provides game knowledge, a world map, team and battle views, inventory, Deckbox, Wishlist, Quest Journal, and an Activity Calendar. Static information comes from configured local sources. The Windows reader populates supported views with read-only observations. Demo and offline modes exercise the UI without a game session.
 

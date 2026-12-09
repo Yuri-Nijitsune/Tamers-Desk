@@ -1,4 +1,4 @@
-Tamers Desk Beta v1.0.5 – Asuka | Windows x64
+Tamers Desk Beta v1.0.5.1 – Asuka | Windows x64
 
 DE: ZIP vollständig entpacken. TamersDesk.exe starten; _internal behalten.
 Settings: Nickname und vollständigen PranexWorld-Clientordner wählen, speichern.
