@@ -131,7 +131,7 @@ class DeskIntegrationGUI(unittest.TestCase):
         while time.monotonic()<deadline and not self.backend.snapshot().get('cards'):
             self.root.update();self.backend.refresh();time.sleep(.02)
         self.desk.poll(initial=True);snap=self.desk.snapshot
-        self.assertEqual(len(snap['cards']),2);self.assertEqual(len(snap['inventory']['items']),3);self.assertEqual(snap['inventory']['bits'],9876543);self.assertEqual(snap['connection']['area'],'Testgebiet');self.assertNotIn('PRIVATE',json.dumps(snap));self.assertEqual(snap['quests'],[])
+        self.assertEqual(len(snap['cards']),2);self.assertEqual(len(snap['inventory']['items']),2);self.assertEqual(snap['inventory']['bits'],9876543);self.assertEqual(snap['connection']['area'],'Testgebiet');self.assertNotIn('PRIVATE',json.dumps(snap));self.assertEqual(snap['quests'],[])
         self.assertEqual(len(snap['map']['areas'][0]['field_reference']['fishing_candidates']),2)
         inv=self.desk.open('Inventory');card=self.desk.open('Deckbox');quest=self.desk.open('Quest Journal');self.desk.open('World Map');self.root.update_idletasks()
         self.assertIn('Ownership unknown',inv.mode_banner.cget('text'));self.assertEqual(card.tab,'Card Library');self.assertIn('Manually recorded',quest.mode_banner.cget('text'));self.assertIsNotNone(self.backend.local_catalog_image('items','item:1'));self.assertIsNotNone(self.backend.local_catalog_image('cards','card:1'));self.assertIsNone(self.backend.local_catalog_image('cards','unknown'))

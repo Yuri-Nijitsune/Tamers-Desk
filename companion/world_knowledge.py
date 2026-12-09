@@ -5,18 +5,21 @@ Original data is a fallback, never a source of player state or battle activity.
 from collections import defaultdict, Counter
 from pathlib import PurePosixPath
 import json, re, math
+from . import catalog_source
 
 ORIGINAL='Original game'; CUSTOM='PranexWorld local'; SERVER='PranexWorld catalog'
 BASE='datos/pelea/datos/'; MOD='contenido/pelea/'; FIELD='contenido/campo/'
 EXTRA={BASE+n+'.json' for n in ('digimon','enemigos','grupos','tecnicas','progresion','constantes')} | {MOD+n+'.json' for n in ('perfiles-custom','enemigos-custom','tecnicas-custom','linea-principal','packs-custom','arenas','mezcla-salvajes')} | {FIELD+n+'.json' for n in ('carteles','carteles-propios','npcs-remake','puertas-propias','viajes','jefes-mapa','lideres-revancha')} | {'datos/laboratorio/laboratorio.json','datos/gimnasio/gimnasio.json','datos/gimnasio/textos.json','datos/pack-inicio/pack_inicio.json'}
 MAP_RE=re.compile(r'datos/mapas/(0x[0-9a-fA-F]+)/mapa\.json')
+REGION_RE=re.compile(r'contenido/mapa-mundo/[a-z0-9-]+\.json')
+NPC_RE=re.compile(r'contenido/npcs/[^/]+/npc\.json')
 LANG={'en':'ENG','de':'GER','es':'SPN','pt':'PTB','pt-BR':'PTB','fr':'FRA','it':'ITA','zh-Hans':'CHS','zh-Hant':'CHT'}
 STATS={'hp':'HP','mp':'MP','str':'STR','def':'DEF','spt':'SPT','wis':'WIS','spd':'SPD','chr':'CHR'}
 EXTRA_TYPES={1:'STR',2:'DEF',3:'SPT',4:'WIS',5:'SPD',6:'CHR',7:'Partner level',8:'Fire resistance',9:'Water resistance',10:'Ice resistance',11:'Wind resistance',12:'Thunder resistance',13:'Machine resistance',14:'Dark resistance'}
 RES_E=('Fire','Water','Ice','Wind','Thunder','Machine','Dark'); RES_S=('Poison','Paralysis','Confusion','Sleep','KO')
 
 def selected(path):
-    return path in EXTRA or bool(MAP_RE.fullmatch(path)) or bool(re.fullmatch(r'datos/textos/[A-Z]{3}/(?:SSKLNAM|SKLNAM|SDIGNAM|SNAMEET|SNAMEDT)\.json',path))
+    return path in EXTRA or any(pattern.fullmatch(path) for pattern in (MAP_RE,REGION_RE,NPC_RE)) or bool(re.fullmatch(r'datos/textos/[A-Z]{3}/(?:SSKLNAM|SKLNAM|SDIGNAM|SNAMEET|SNAMEDT)\.json',path))
 
 def rows(obj,k):
     v=obj.get(k) if isinstance(obj,dict) else None
@@ -31,11 +34,8 @@ def stage(v):
     return None
 
 def latest(sources):
-    found=[]
-    for p,r in sources.items():
-        m=re.fullmatch(r'datos/contenido-servidor/contenido-v(\d+)\.json',p)
-        if m and isinstance(r,dict) and r.get('contenido_version')==int(m[1]) and isinstance(r.get('contenido'),dict) and isinstance(r['contenido'].get('modulos'),dict):found.append((int(m[1]),r['contenido']['modulos']))
-    return max(found,key=lambda r:r[0]) if found else (None,{})
+    evidence, modules = catalog_source.select(sources)
+    return evidence['catalog_version'], modules
 
 def source_rows(sources,modules,module,original_path,original_key,original_id,custom_path=None,custom_key=None,custom_id=None):
     """Complete server table wins. A missing table uses explicit-ID local replacements.
@@ -69,11 +69,11 @@ def battle_tables(sources,modules):
         for s,t in raw.get('stages',{}).items():
             st=stage(s)
             if not st or not isinstance(t,dict):continue
-            for zi,zone in enumerate(t.get('zonas',[]),1):
+            for zi,zone in enumerate(t.get('zonas') or [],1):
                 if isinstance(zone,list):
                     for entry,r in enumerate(zone):
                         if isinstance(r,dict):assignments[st].append(dict(r,tipo='zona',zona=zi,entrada=entry))
-            for entry,r in enumerate(t.get('guion',[])):
+            for entry,r in enumerate(t.get('guion') or []):
                 if isinstance(r,dict):assignments[st].append(dict(r,tipo='guion',zona=0,entrada=entry))
         for s,patches in custom.get('encuentros',{}).items():
             st=stage(s)
@@ -118,6 +118,18 @@ def png_path(prefix,v):
 
 def always(r):return r.get('cuando') in (None,{'siempre':True}) and not any(r.get(k) for k in ('solo_staff','solo_vip','por_guion'))
 
+def map_regions(sources):
+    regions=defaultdict(set)
+    for path,doc in sources.items():
+        if not REGION_RE.fullmatch(path) or not isinstance(doc,dict):continue
+        title=doc.get('titulo')
+        if not isinstance(title,str):continue
+        for zone in rows(doc,'zonas'):
+            if not isinstance(zone.get('nombre'),str):continue
+            for st in expand_stages(zone.get('stages')):
+                regions[st].add((title,zone['nombre']))
+    return {st:sorted(values) for st,values in regions.items()}
+
 def geometry(sources,modules,names):
     result={}; bosses=defaultdict(list); resources={r.get('ruta') for r in rows(modules.get('recursos'),'registros') if isinstance(r.get('ruta'),str)}; npcs=defaultdict(list); doors=defaultdict(list); travel=defaultdict(list); extra=defaultdict(list)
     def add_by_stage(dest,seq,field='stage'):
@@ -125,6 +137,13 @@ def geometry(sources,modules,names):
             st=stage(r.get(field))
             if st:dest[st].append(r)
     add_by_stage(npcs,rows(modules.get('npcs'),'registros') if 'npcs' in modules else rows(sources.get(FIELD+'npcs-remake.json'),'npcs'))
+    if 'npcs' not in modules:
+        for path,r in sources.items():
+            if NPC_RE.fullmatch(path) and isinstance(r,dict) and stage(r.get('stage')) and isinstance(r.get('cuando'),dict):
+                # Generated quest NPCs use explicit appearance conditions.
+                st=stage(r['stage'])
+                if not any((n.get('nombre'),n.get('x'),n.get('z'))==(r.get('nombre'),r.get('x'),r.get('z')) for n in npcs[st]):
+                    npcs[st].append(r)
     add_by_stage(doors,rows(modules.get('puertas'),'registros'))
     add_by_stage(travel,rows(modules.get('viajes'),'registros') if 'viajes' in modules else rows(sources.get(FIELD+'viajes.json'),'ciudades'))
     add_by_stage(extra,rows(sources.get(FIELD+'puertas-propias.json'),'puertas'),'mapa')
@@ -132,6 +151,9 @@ def geometry(sources,modules,names):
     add_by_stage(bosses,[r for r in rows(modules.get('jefes_npc'),'registros') if (stage(r.get('stage')),r.get('jefe')) in published])
     originals=defaultdict(list);add_by_stage(originals,rows(modules.get('npcs_disco'),'registros'))
     trees={stage(k):v for k,v in sources.get('datos/campo.json',{}).get('arboles',{}).items() if stage(k) and isinstance(v,list)}
+    regions=map_regions(sources)
+    map_ids={stage(m[1]) for p,d in sources.items() if (m:=MAP_RE.fullmatch(p))
+             and isinstance(d,dict) and stage(d.get('id'))==stage(m[1])}
     for path,d in sources.items():
         match=MAP_RE.fullmatch(path)
         if not match or not isinstance(d,dict):continue
@@ -140,7 +162,10 @@ def geometry(sources,modules,names):
         art=png_path(prefix,f.get('png'));hd=png_path(prefix,f.get('png_hd'));hd_scale=f.get('escala_hd',1)
         hd_path=prefix+'/mejorado/fondo_capa0_x4.png'
         if not hd and hd_path.removeprefix('datos/') in resources:hd=hd_path;hd_scale=4
-        markers=[];gated=[];connections=set();mask_targets={}
+        markers=[];gated=[];connections=set();unresolved=set();mask_targets={}
+        def link(dest):
+            if dest in map_ids:connections.add(dest)
+            elif dest is not None:unresolved.add(f'dw3:0x{int(dest,16):X}')
         def point(kind,name,x,z):
             if type(x) in (float,int) and type(z) in (float,int) and 0<=x<w and 0<=z<h:markers.append(dict(kind=kind,name=name,x=x,z=z))
         local_npcs=originals[st] if 'npcs_disco' in modules else rows(d,'npcs')
@@ -164,13 +189,14 @@ def geometry(sources,modules,names):
             if r.get('escenario_min',0)==0 and always(r):point('Travel',r.get('nombre') or 'Travel',r.get('x'),r.get('z'))
         for r in doors[st]:
             dest=stage(r.get('destino'))
-            if dest and r.get('tipo') in (1,9,10) and always(r):connections.add(dest)
+            if r.get('tipo') in (1,9,10):
+                if always(r):link(dest)
+                elif dest is not None and dest not in map_ids:link(dest)
         if 'puertas' not in modules:
             for r in rows(d,'puertas'):
-                if always(r):
-                    for a in rows(r,'hacer'):
-                        dest=stage(a.get('ir_a_mapa'))
-                        if dest:connections.add(dest)
+                for a in rows(r,'hacer'):
+                    dest=stage(a.get('ir_a_mapa'))
+                    if always(r) or (dest is not None and dest not in map_ids):link(dest)
         for r in extra[st]:
             if not always(r):continue
             targets={stage(a.get('ir_a_mapa')) for a in rows(r,'hacer')};targets.discard(None)
@@ -180,7 +206,8 @@ def geometry(sources,modules,names):
             if 'puertas' in modules and not any(a.get('indice')==r.get('indice') and stage(a.get('destino'))==dest and always(a) for a in doors[st]):continue
             poly=r.get('zona')
             if not isinstance(poly,list) or len(poly)<3 or not all(isinstance(a,list) and len(a)==2 and all(type(v) in (int,float) for v in a) and 0<=a[0]<w and 0<=a[1]<h for a in poly):continue
-            connections.add(dest);point('Exit',names.get(dest,dest),sum(a[0] for a in poly)/len(poly),sum(a[1] for a in poly)/len(poly))
+            link(dest)
+            if dest in connections:point('Exit',names.get(dest,dest),sum(a[0] for a in poly)/len(poly),sum(a[1] for a in poly)/len(poly))
         original_doors={int(r['id'][7:]):r for r in rows(d,'puertas') if isinstance(r.get('id'),str) and re.fullmatch(r'puerta:\d+',r['id'])}
         effective={r.get('indice'):r for r in doors[st]} if 'puertas' in modules else {}
         for i,r in original_doors.items():
@@ -200,7 +227,7 @@ def geometry(sources,modules,names):
             if sum(expected.values())==w*h and {k&31 for k in expected if k}==set(original_doors) and mask_targets:
                 path=png_path(prefix,attr.get('png'))
                 if path:mask=dict(path=path,counts=expected,targets=mask_targets)
-        result[st]=dict(width=w,height=h,art=art,art_hd=hd,hd_scale=hd_scale,markers=markers,gated=gated,mask=mask,connections=sorted(connections),source='Installation map geometry',fishing_points=sum(1 for r in rows(d,'puertas') if r.get('tipo_original')==7))
+        result[st]=dict(width=w,height=h,art=art,art_hd=hd,hd_scale=hd_scale,markers=markers,gated=gated,mask=mask,connections=sorted(connections),unresolved_destinations=sorted(unresolved),regions=regions.get(st,[]),source='Installation map geometry',fishing_points=sum(1 for r in rows(d,'puertas') if r.get('tipo_original')==7))
     return result
 
 def condition(expr,data,report):
@@ -276,7 +303,7 @@ def project(sources,language,map_names,item_names=None):
     version,modules=latest(sources); enemies,groups,assign=battle_tables(sources,modules)
     profiles=source_rows(sources,modules,'perfiles',BASE+'digimon.json','perfiles','indice',MOD+'perfiles-custom.json','perfiles','indice')
     techniques=source_rows(sources,modules,'tecnicas',BASE+'tecnicas.json','tecnicas','id',MOD+'tecnicas-custom.json','tecnicas','id')
-    if not profiles and not enemies:return None
+    if not profiles and not enemies and not any(MAP_RE.fullmatch(p) for p in sources):return None
     lang=LANG.get(language,'ENG'); prog=unique(rows(modules.get('progresion_nivel'),'registros')); items=unique(rows(modules.get('objetos'),'registros'))
     # Localized original names: explicit text indices only; remade names are not overwritten.
     def trans(key,idx):
@@ -431,7 +458,9 @@ def stage_hints(db,st):
     info=db.info();key=(str(db.path),info.get('fingerprint'),info.get('game_build'))
     if key not in _HINT_CACHE:
         with db.connect() as c:
-            paths=[p for p, in c.execute("SELECT path FROM files WHERE path LIKE '%/contenido-servidor/contenido-v%.json'")]
+            c.execute('BEGIN')
+            paths=[p for p, in c.execute('SELECT path FROM files')
+                   if catalog_source.relevant(p.removeprefix('root/'))]
             src={p.removeprefix('root/'):json.loads(c.execute('SELECT payload FROM files WHERE path=?',(p,)).fetchone()[0]) for p in paths}
         _,m=latest(src)
         hints=None

@@ -88,4 +88,15 @@ xvfb-run -a python -m unittest discover -s tests -p 'gui_*.py'
 
 This Cloud run verified SQLite 3.53.1 and JSON support, Tcl/Tk 9.0.4, and creation of a Pillow 12.2.0-backed Tk image under Xvfb. The results match the historical counts in [TEST_RESULTS.txt](TEST_RESULTS.txt). The run covered Linux tests. Windows packaging, Windows DPI and live gameplay verification remain open.
 
+## Beta v1.0.5 validation
+
+| Suite | Tests passed |
+| --- | ---: |
+| Complete unit suite | 353 |
+| Complete Tk GUI suite | 45 |
+
+These runs used Windows Python 3.14 with Pillow 12.2.0. The unit regressions cover fingerprint selection, table authority, changed manifests, persistence, the local 0.2.7 projections, Genbu, one-time rewards, Dorumon and unresolved doors. The GUI suite exercises source mode with fixtures. Windows packaging, packaged DPI checks and live gameplay remain open.
+
+A separate read-only smoke test imported 5,211 JSON files from the installed PranexWorld 0.2.7 into an isolated SQLite database. It projected 165 profiles, 278 enemy definitions, 440 groups, 705 techniques and 217 maps. All 14 catalog snapshots were incompatible with the installed fingerprint. The historical 0.2.6 manifest selected v15. The smoke test verified the Genbu group, four northern one-time sources, Dorumon lookup data, unresolved doors and sampled dialogue, NPC, sprite and arena records.
+
 For manual UI inspection use `python main.py --demo` or `python main.py --offline` with a graphical display. Pass `--state` with a temporary path to isolate Desk preferences. Review [UI_GUIDELINES.md](UI_GUIDELINES.md) for layout coverage and [README_DE.md](README_DE.md) for the existing Windows field workflow.

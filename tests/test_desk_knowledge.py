@@ -33,7 +33,8 @@ def sources():
       'contenido/misiones/demo-mission/mision.json':dict(quest,_nota='comment'),
       'contenido/estados/demo.json':{'flags':{'pw:m_demo-mission_aceptada':True,'pw:m_demo-mission_obj1':True},'partida':{'bits':123456}},
       'datos/campo.json':{'pesca':{'0x200':[{'puerta':'puerta:1'}]},'arboles':{'0x200':[{'indice':1}]},'cond_tabla':{'entradas':{'01':{'grupo':'0x10'}}}},
-      'datos/contenido-servidor/contenido-v15.json':{'contenido_version':15,'contenido':{'modulos':{name:{'registros':rows} for name,rows in modules.items()}}}
+      'kit.json':{'version':'0.2.6','datos_version':'ff6e3b45b125c54e'},
+      'datos/contenido-servidor/contenido-v15.json':{'contenido_version':15,'contenido':{'esquema':1,'modulos':dict({name:{'registros':rows} for name,rows in modules.items()},recursos={'registros':[{'datos_version':'ff6e3b45b125c54e'}]})}}
     }
 
 

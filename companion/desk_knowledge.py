@@ -5,14 +5,14 @@ from collections import Counter, defaultdict
 from pathlib import PurePosixPath
 import json, re
 from .item_state import payment_definition
-from . import world_knowledge, activity
+from . import world_knowledge, activity, catalog_source
 
 LANG={'de':'GER','en':'ENG','es':'SPN','pt':'PTB','pt-BR':'PTB','fr':'FRA','it':'ITA','zh-Hans':'CHS','zh-Hant':'CHT'}
 EXACT={'datos/pelea/datos/grupos.json','contenido/campo/lideres-revancha.json','contenido/campo/jefes-mapa.json','datos/menu-campo/objetos.json','contenido/campo/objetos-custom.json','contenido/servidor/ajustes-catalogo.json','datos/cartas/cartas.json','datos/cartas/reglas.json','datos/cartas/rivales.json','datos/campo.json'}
 
 def selected_path(path):
     p=path.removeprefix('root/')
-    return p in EXACT or world_knowledge.selected(p) or bool(re.fullmatch(r'datos/textos/[A-Z]{3}/(?:SITMNAM|SITMINF|SSTNAME)\.json|datos/contenido-servidor/contenido-v\d+\.json|contenido/misiones/[^/]+/mision\.json|contenido/estados/[^/]+\.json',p))
+    return p in EXACT or catalog_source.relevant(p) or world_knowledge.selected(p) or bool(re.fullmatch(r'datos/textos/[A-Z]{3}/(?:SITMNAM|SITMINF|SSTNAME)\.json|contenido/misiones/[^/]+/mision\.json|contenido/estados/[^/]+\.json',p))
 
 def load_sources(db):
     with db.connect() as c:
@@ -81,11 +81,8 @@ def project(sources,language):
             a=obj(f'datos/textos/{code}/{key}.json').get('cadenas',[])
             if isinstance(a,list) and type(i) is int and 0<=i<len(a) and isinstance(a[i],str) and a[i].strip():return a[i],code
         return None,None
-    versions=[]
-    for p,r in sources.items():
-        m=re.fullmatch(r'datos/contenido-servidor/contenido-v(\d+)\.json',p)
-        if m and isinstance(r,dict) and r.get('contenido_version')==int(m[1]) and isinstance(r.get('contenido'),dict) and isinstance(r['contenido'].get('modulos'),dict):versions.append((int(m[1]),r['contenido']['modulos']))
-    version,modules=max(versions,key=lambda r:r[0]) if versions else (None,{})
+    evidence,modules=catalog_source.select(sources)
+    version=evidence['catalog_version']
     def module(k):return records(modules.get(k,{}),'registros')
     original=index(records(obj('datos/menu-campo/objetos.json'),'objetos'))
     custom=index(records(obj('contenido/campo/objetos-custom.json'),'objetos'))
@@ -97,7 +94,14 @@ def project(sources,language):
     rules=obj('datos/cartas/reglas.json');packs=records(rules,'sobres');pack_ids={p.get('objeto') for p in packs if type(p.get('objeto')) is int}
     categories={1:('Special Items',''),2:('Items','Consumables'),3:('Equip','Weapons'),4:('Equip','Armor'),5:('Equip','Accessories')}
     items=[]
-    for i in sorted(k for k in set(original)|set(custom)|set(server) if type(k) is int and k>0):
+    item_ids=server.keys() if 'objetos' in modules else original.keys()|custom.keys()
+    shop_ids=defaultdict(set)
+    if 'tiendas' in modules:
+        for shop in module('tiendas'):
+            if type(shop.get('id')) is not int or not isinstance(shop.get('objetos'),list):continue
+            for item in shop['objetos']:
+                if type(item) is int:shop_ids[item].add(shop['id'])
+    for i in sorted(k for k in item_ids if type(k) is int and k>0):
         r=server.get(i) or custom.get(i) or original[i]; source='PranexWorld catalog' if i in server else 'PranexWorld custom' if i in custom else 'Original game'
         # Original text is presentation only, never overrides server numeric rules. Preserve source description too.
         name,code=text('SITMNAM',i) if i in original and i not in custom else (None,None)
@@ -107,7 +111,11 @@ def project(sources,language):
         icon=r.get('icono_sprite'); art=f'datos/menu-campo/sprites_cmfont/id{icon:03d}.png' if type(icon) is int and 0<=icon<10000 else None
         row=dict(id=f'item:{i}',name=name or r.get('nombre') or f'Item {i}',category=cat,subcategory=sub,quantity=None,description=desc or r.get('descripcion'),source_description=r.get('descripcion'),text_language=code or ('SPN' if r.get('nombre') else None),source=source,source_id=i,buy_price=r.get('compra'),sell_price=r.get('venta'),stack_limit=r.get('tope'),effect_raw=r.get('efecto'),art=art)
         if i in equip:row['equipment_raw']={k:v for k,v in equip[i].items() if k not in ('id','origen')}
+        elif 'equipamiento_piezas' not in modules and isinstance(r.get('equipamiento'),dict):row['equipment_raw']=r['equipamiento']
         if i in sets:row['sets_raw']=sets[i]
+        local_shops=custom.get(i,{}).get('tiendas')
+        if 'tiendas' in modules:row['shop_ids']=sorted(shop_ids[i])
+        elif isinstance(local_shops,list) and all(type(x) is int for x in local_shops):row['shop_ids']=sorted(set(local_shops))
         items.append(row)
     item_names={r['source_id']:r['name'] for r in items}
     cards=[]
@@ -141,7 +149,7 @@ def project(sources,language):
     deck_rules={'example_sizes':deck_sizes,'source':'Original game examples only','legality_verified':False} if deck_sizes else None
     local_q=index([r for p,r in sources.items() if re.fullmatch(r'contenido/misiones/[^/]+/mision\.json',p) and isinstance(r,dict)])
     server_q=index(module('misiones')); conflicts=[]; quests={}
-    for i in set(local_q)|set(server_q):
+    for i in (server_q if 'misiones' in modules else local_q):
         if not isinstance(i,str):continue
         a=local_q.get(i); b=server_q.get(i)
         if a and b and semantic(a)!=semantic(b):conflicts.append(i)
@@ -206,4 +214,5 @@ def project(sources,language):
     report={'source_version':version,'signature_verified':False,'items':len(items),'equipment':len(equip),'equipment_sets':len(module('equipamiento_sets')),'item_shops':len(module('tiendas')),'item_sources':len(module('fuentes')),'cards':len(cards),'boosters':len(boosters),'invalid_boosters':invalid,'card_rival_variants':len(records(obj('datos/cartas/rivales.json'),'rivales')),'card_effects':len(records(rules,'efectos')),'card_shop_entries':len(records(rules,'tiendas')),'quest_definitions':len(quests),'quest_source_conflicts':len(conflicts),'quest_acceptance_flags_evidenced':sum(bool(q['flag_evidence']['accepted_flag']) for q in quests.values()),'quest_claim_flags_evidenced':sum(bool(q['flag_evidence']['claimed_flag']) for q in quests.values()),'quest_explicit_objective_flags':sum(sum(isinstance(f,str) for f in q['flag_evidence']['explicit_objective_flags']) for q in quests.values()),'test_profiles':sum(p.startswith('contenido/estados/') for p in sources),'map_names':len(map_names),'fishing_catalog_stages':len(module('pesca')),'fishing_script_linked_stages':fishing_linked,'field_conditions':len(cond.get('entradas',{})) if isinstance(cond,dict) else 0,'campo_present':bool(campo),'field_counts':field_counts,'source_files':len(sources),'ownership_verified':False,'quest_progress_verified':False}
     activities=activity.project(sources,modules,version)
     report['activity_definitions']=len(activities)
+    report['catalog_selection']=evidence
     return {'activities':activities,'items':items,'cards':cards,'boosters':boosters,'deck_rules':deck_rules,'quests_private':quests,'map_names':map_names,'areas':dict(areas),'inventory_rules':inventory_rules,'report':report}

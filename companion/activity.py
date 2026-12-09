@@ -9,6 +9,7 @@ def records(d,k):
     return [r for r in v if isinstance(r,dict)] if isinstance(v,list) else []
 
 def project(sources,modules,version):
+    from .world_knowledge import battle_tables, group_enemy_id
     def mod(k):return records(modules.get(k,{}),'registros')
     def stage(v):return hex(int(v,16)) if isinstance(v,str) and re.fullmatch(r'0x[0-9a-fA-F]+',v) else None
     rows={}
@@ -25,17 +26,25 @@ def project(sources,modules,version):
     leader_src=sources.get('contenido/campo/lideres-revancha.json',{})
     leader_rule='24 h' in str(leader_src.get('_comentario','')) and 'cuenta + stage + grupo' in str(leader_src.get('_comentario',''))
     leaders={r.get('grupo'):r for r in mod('lideres')}
-    groups={r.get('id'):r for r in records(sources.get('datos/pelea/datos/grupos.json',{}),'grupos')}
-    server_groups={r.get('id'):r for r in mod('grupos')}
-    server_enemies={r.get('id'):r.get('nombre') for r in mod('enemigos')}
+    enemies,groups,_=battle_tables(sources,modules)
     def group_names(g):
-        if g in server_groups:
-            return sorted({server_enemies[e.get('enemigo')] for e in server_groups[g].get('enemigos',[]) if isinstance(e,dict) and isinstance(server_enemies.get(e.get('enemigo')),str)})
-        return sorted({e['nombre'] for e in groups.get(g,{}).get('enemigos',[]) if isinstance(e,dict) and isinstance(e.get('nombre'),str)})
+        members=records(groups.get(g,({},None))[0],'enemigos')
+        names=[enemies.get(group_enemy_id(e),({},None))[0].get('nombre') or e.get('nombre') for e in members]
+        return sorted(set(names)) if all(isinstance(n,str) and n.strip() for n in names) else []
     for r in records(leader_src,'lideres'):
         if type(r.get('grupo')) is not int or not stage(r.get('stage')):continue
         add('Leader',str(r['grupo'])+':'+stage(r['stage']),leaders.get(r['grupo'],{}).get('nombre') or r.get('nombre','Leader'),r['stage'],
             active=r.get('activo') is not False,group=r['grupo'],enemy_names=group_names(r['grupo']),reset='24 h reward window' if leader_rule else 'Unknown',cooldown_hours=24 if leader_rule else None,source='lideres-revancha.json')
+    local_rewards=sources.get('contenido/servidor/ajustes-catalogo.json',{})
+    rewards=mod('fuentes') if 'fuentes' in modules else records(local_rewards,'fuentes')
+    for r in rewards:
+        key=r.get('fuente')
+        if not isinstance(key,str) or not stage(r.get('stage')) or r.get('una_vez') is not True:continue
+        group=r.get('requiere_pelea')
+        if type(group) is not int or group not in groups:continue
+        add('One-time reward',key,'One-time battle reward',r['stage'],active=True,
+            group=group,reset='One-time reward',cooldown_hours=None,reward_eligibility=None,
+            source='Catalog reward sources' if 'fuentes' in modules else 'ajustes-catalogo.json')
     # Only explicit raid achievement definitions; NPC status is not a raid schedule.
     npc={r['id']:r for r in mod('jefes_npc') if isinstance(r.get('id'),str)}
     for r in mod('logros'):
