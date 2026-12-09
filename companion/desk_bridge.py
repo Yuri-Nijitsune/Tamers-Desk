@@ -101,7 +101,7 @@ def apply_personal(snap,sample,ext,current):
             if not done and not (accepted and flags.get(accepted) is True):continue
             goals=[f for f in evidence.get('explicit_objective_flags',[]) if isinstance(f,str) and f]
             row=dict(id=q['id'],name=q['name'],kind='Side',state='Completed' if done else 'Active',visible=True,objective_visible=True,objective='Reward claimed (flag candidate).' if done else 'Accepted in game. Current objective not independently verified.')
-            if goals and len(goals)==len(evidence.get('explicit_objective_flags',[])):
+            if goals and len(goals)==len(evidence.get('explicit_objective_flags',[])) and all(type(flags.get(f)) is bool for f in goals):
                 row.update(progress_visible=True,progress=sum(flags.get(f) is True for f in goals),total=len(goals))
             # Only reveal turn-in requirements after all explicitly known goals
             # are met. Never reveal future quest goals or reward contents.
@@ -374,7 +374,15 @@ class DeskBackend(DeskBridge):
         if not a.cfg['configured'] or a.demo or not a.asset_fingerprint or self.extended_key!=(a.asset_fingerprint,'pt-BR' if a.cfg['language']=='pt' else a.cfg['language'],(a.cfg['game_dir'],a.cfg['data_dir'])):return None
         if a.updating and not a.cached_start:return None
         r=self.extended['quests_private'].get(quest_id.strip())
-        return {'name':r['name'],'source':r['source']} if r else None
+        if not r:return None
+        result={'name':r['name'],'source':r['source']}
+        requirements=r['definition'].get('requisitos')
+        if isinstance(requirements,dict) and type(requirements.get('escenario_min')) is int:
+            result['minimum_scenario']=requirements['escenario_min']
+        reward=r['definition'].get('recompensa')
+        if isinstance(reward,dict) and isinstance(reward.get('alternativas'),list) and reward['alternativas']:
+            result['conditional_reward']=True
+        return result
 
     def journal_scope(self):
         # Local notes separated by installation and nickname, not game account verification.
@@ -461,6 +469,8 @@ class DeskBackend(DeskBridge):
                         snap['map']['placeholder']=False
                         snap['map']['areas'][0]['geometry']=world_knowledge.public_geometry(geo,s,bool(live_stage))
                         snap['map']['areas'][0]['connections']=[{'id':i,'name':ext['map_names'].get(i,i)} for i in geo['connections']]
+                        snap['map']['areas'][0]['unresolved_destinations']=geo.get('unresolved_destinations',[])
+                        snap['map']['areas'][0]['regions']=geo.get('regions',[])
                         pos=s.get('player_position') if live_stage and s.get('player_position_status')=='candidate' else None
                         if isinstance(pos,dict) and pos.get('stage')==stage and type(pos.get('x')) in (int,float) and type(pos.get('z')) in (int,float) and 0<=pos['x']<geo['width'] and 0<=pos['z']<geo['height']:
                             snap['map']['position']=pos

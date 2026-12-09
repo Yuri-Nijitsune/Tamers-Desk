@@ -11,8 +11,10 @@
 | Flow | Modules | Output |
 | --- | --- | --- |
 | Local sources into the app-owned index | `core.py`, `native.py`, `knowledge.py` under `companion/` | SQLite-backed knowledge and source evidence |
-| Static projections | `world_knowledge.py`, `desk_knowledge.py`, `activity.py`, sprite modules | Digipedia, map, inventory and calendar data |
+| Static projections | `catalog_source.py`, `world_knowledge.py`, `desk_knowledge.py`, `activity.py`, sprite modules | Shared catalog compatibility and Digipedia, map, inventory and calendar data |
 | Windows observations | `live.py`, `static_roots.py`, battle, personal and card reader modules | Build- and session-scoped candidates and progress |
 | Activity tracking | `activity.py`, `activity_live.py`, `activity_intelligence.py` | Manual captures, automatic records and local estimates |
 
 `companion/app_paths.py` resolves the shared data directory and stages a one-time migration from supported legacy locations. SQLite backups include committed WAL data, and the staged directory is published only after the copy succeeds. Close the previous app before migration. Existing destination data takes precedence. Desk preferences are stored under `ui/settings.json`; reader configuration and SQLite knowledge belong to the companion service. See [DIAGNOSTICS.md](DIAGNOSTICS.md) for persistent records.
+
+The static database refresh replaces derived tables and writes the catalog selection in one transaction. Cache validation checks the installation identity, input hashes and indexed stamps, including supported manifests and catalog files. The index records the selected snapshot's path and SHA-256. Settings, `user.sqlite3`, diagnostics and activity history live outside the derived tables.

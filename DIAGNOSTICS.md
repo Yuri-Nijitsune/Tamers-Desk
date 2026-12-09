@@ -13,6 +13,8 @@ These paths are relative to the app data directory, normally `%LOCALAPPDATA%/Tam
 
 ## Collect and interpret
 
+Catalog diagnostics report the installation version, installed data fingerprint, candidate fingerprints, selected snapshot and fallback status. A verified compatibility state records a manifest and resource fingerprint match. Signature verification and server authority have separate fields.
+
 Open diagnostics from Tamers Desk, select the categories needed for the issue, generate the preview and review the contents before exporting a local ZIP. Activity evidence is opt-in. Reports can include local identity, activity details and system context. Keep personal data and tester logs out of commits, release bundles and shared examples. Use synthetic fixtures for reproducible regressions.
 
 For a reader issue, record the app version, platform, game build where known, reader state and steps that reproduce it. To investigate a battle observation, use the manual field scenario in [README_DE.md](README_DE.md) and distinguish a candidate, a user-confirmed result and a user-confirmed reward. Keep interrupted records intact and explain the evidence gaps. Export is local and requires a separate user action to share.

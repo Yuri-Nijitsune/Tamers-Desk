@@ -1,5 +1,11 @@
 # Changelog
 
+## Beta v1.0.5 — PranexWorld 0.2.7 compatibility
+
+- Select static catalogs by the configured installation's data fingerprint and report compatibility and fallback in diagnostics.
+- Use local 0.2.7 definitions for northern maps, Genbu, one-time reward sources, and the Dorumon Journal lookup. Preserve unknown quest progress and unresolved map destinations.
+- Refresh derived knowledge when manifests or catalog sources change and retain personal settings, history and diagnostics.
+
 ## Unreleased documentation
 
 Consolidated project reference, Cloud environment setup, release evidence and test instructions.

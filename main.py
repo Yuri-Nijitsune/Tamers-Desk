@@ -1,4 +1,4 @@
-"""Tamers Desk Beta v1.0.4 entry point; legacy RC10 UI available explicitly."""
+"""Tamers Desk Beta v1.0.5 entry point."""
 import argparse
 import sys
 from companion import APP_NAME, DISPLAY_VERSION

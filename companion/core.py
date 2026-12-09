@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 from contextlib import contextmanager
 from pathlib import Path
 from . import VERSION, APP_NAME, FILE_PREFIX
-from . import native, observations
+from . import catalog_source, native, observations
 
 
 def now():
@@ -184,7 +184,7 @@ def connection(path):
 
 
 # Local derived index. It is not game data, and is never exported in full.
-INDEX_SCHEMA=1
+INDEX_SCHEMA=2
 FULL_CHECK_SECONDS=24*3600
 
 def installation_identity(game,root):
@@ -193,10 +193,24 @@ def installation_identity(game,root):
 def index_files(paths,stamps,hashes):
     return {name:dict(stamp=list(stamps[name]),sha256=hashes[name],role=list(native.identify(name) or ("raw",))) for name in paths}
 
+def catalog_index_matches(index, meta):
+    return (index['catalog_selection']==json.loads(meta['catalog_selection'])
+            and index['catalog_sha256']==meta['catalog_sha256'])
+
+def catalog_inputs_match(index, paths):
+    selected=index['catalog_selection']['catalog_path']
+    inputs=catalog_source.MANIFESTS+((selected,) if selected else ())
+    for path in inputs:
+        name='root/'+path
+        if name in paths and hashlib.sha256(paths[name].read_bytes()).hexdigest()!=index['files'][name]['sha256']:
+            return False
+    return True
+
 def index_matches(index,identity,stamps,build_stamps,previous,meta):
     try:
         age=time.time()-index['full_check_epoch']
         if not (0<=age<FULL_CHECK_SECONDS and index['schema']==INDEX_SCHEMA and index['installation']==identity and index['adapter']==native.VERSION and index['fingerprint']==meta['fingerprint'] and index['game_build']==meta['game_build'] and meta['adapter_version']==native.VERSION):return False
+        if not catalog_index_matches(index,meta):return False
         files=index['files']
         return (set(files)==set(stamps)==set(previous) and index['build_files']==build_stamps and all(files[n]['stamp']==list(v) and files[n]['sha256']==previous[n] for n,v in stamps.items()) and hashlib.sha256(dump(previous).encode()).hexdigest()==meta['fingerprint'])
     except (TypeError,KeyError,ValueError,AttributeError):return False
@@ -255,20 +269,20 @@ class Catalog:
             if not paths: raise SetupError('no_json_files')
             with self.connect() as db:
                 previous=dict(db.execute('SELECT path,sha FROM files')); old_info=dict(db.execute('SELECT key,value FROM meta'))
-                current={}; changes=[]; normalized=[]; native_files=[]; stamps={name:stamp(path) for name,path in paths.items()}
+                current={}; changes=[]; normalized=[]; native_files=[]; catalog_files={}; stamps={name:stamp(path) for name,path in paths.items()}
                 build_files=[p for p in (game/'PranexWorld-DW3.exe',game/'PranexWorld DW3.exe',game/'GameAssembly.dll',game/'PranexWorld-DW3_Data'/'il2cpp_data'/'Metadata'/'global-metadata.dat') if p.is_file()]
                 build_stamps={p:stamp(p) for p in build_files}
                 identity=installation_identity(game,extra)
                 build_index={p.relative_to(game).as_posix():list(v) for p,v in build_stamps.items()}
-                def save_index(hashes, fingerprint, build_id):
+                def save_index(hashes, fingerprint, build_id, selection, catalog_sha):
                     try:
-                        atomic_json(self.index_path,dict(schema=INDEX_SCHEMA,installation=identity,adapter=native.VERSION,fingerprint=fingerprint,game_build=build_id,full_check_epoch=time.time(),files=index_files(paths,stamps,hashes),build_files=build_index))
+                        atomic_json(self.index_path,dict(schema=INDEX_SCHEMA,installation=identity,adapter=native.VERSION,fingerprint=fingerprint,game_build=build_id,catalog_selection=selection,catalog_sha256=catalog_sha,full_check_epoch=time.time(),files=index_files(paths,stamps,hashes),build_files=build_index))
                         return True
                     except (OSError,ValueError):return False
                 if not force_full:
                     try:index=load_json(self.index_path)
                     except (OSError,ValueError):index={}
-                    if index_matches(index,identity,stamps,build_index,previous,old_info):
+                    if index_matches(index,identity,stamps,build_index,previous,old_info) and catalog_inputs_match(index,paths):
                         progress(len(paths),len(paths))
                         return dict(added=0,modified=0,removed=0,files=len(paths),fingerprint=old_info['fingerprint'],normalized=old_info.get('normalized')=='yes',changed=False,cache_mode='installation_index',index_saved=True)
                 build_hash=hashlib.sha256()
@@ -279,20 +293,32 @@ class Catalog:
                 build_id=build_hash.hexdigest()
                 for i,(name,path) in enumerate(sorted(paths.items()),1):
                     raw=path.read_bytes(); digest=hashlib.sha256(raw).hexdigest(); current[name]=digest
-                    if previous.get(name)!=digest:
+                    relative=name.removeprefix('root/')
+                    is_catalog_input=catalog_source.relevant(relative)
+                    is_normalized=path.name=='companion_catalog_v1.json'
+                    native_role=native.identify(name)
+                    changed=previous.get(name)!=digest
+                    if changed or is_catalog_input or is_normalized or native_role:
                         try: obj=json.loads(raw.decode('utf-8-sig'))
-                        except (ValueError,UnicodeError) as e: raise SetupError('invalid_json') from e
+                        except (ValueError,UnicodeError) as e:
+                            if not is_catalog_input:raise SetupError('invalid_json') from e
+                            obj=None
+                    if changed:
                         changes.append((name,digest,len(raw),dump(obj)))
-                    if path.name=='companion_catalog_v1.json': normalized.append(json.loads(raw.decode('utf-8-sig')))
-                    if native.identify(name): native_files.append((name,json.loads(raw.decode('utf-8-sig'))))
+                    if is_normalized: normalized.append(obj)
+                    if native_role: native_files.append((name,obj))
+                    if is_catalog_input: catalog_files[relative]=obj
                     progress(i,len(paths))
                 removed=sorted(set(previous)-set(current)); added=sum(n not in previous for n,*_ in changes); modified=len(changes)-added
                 # Reject partially written data if inventory or content changed while scanning.
                 if set(file_inventory(game,extra))!=set(paths) or any(stamp(p)!=stamps[n] for n,p in paths.items()) or any(stamp(p)!=v for p,v in build_stamps.items()) or {p for p in (game/'PranexWorld-DW3.exe',game/'PranexWorld DW3.exe',game/'GameAssembly.dll',game/'PranexWorld-DW3_Data'/'il2cpp_data'/'Metadata'/'global-metadata.dat') if p.is_file()}!=set(build_stamps): raise SetupError('files_changed_during_scan')
                 if len(normalized)>1: raise SetupError('multiple_normalized_catalogs')
                 fingerprint=hashlib.sha256(dump(current).encode()).hexdigest()
-                if not changes and not removed and old_info.get('fingerprint')==fingerprint and old_info.get('game_build')==build_id and old_info.get('adapter_version')==native.VERSION:
-                    return dict(added=0,modified=0,removed=0,files=len(paths),fingerprint=fingerprint,normalized=old_info.get('normalized')=='yes',changed=False,cache_mode='full_check',index_saved=save_index(current,fingerprint,build_id))
+                selection,_=catalog_source.select(catalog_files)
+                catalog_sha=current.get('root/'+(selection['catalog_path'] or ''),'')
+                selection_meta=dump(selection)
+                if not changes and not removed and old_info.get('fingerprint')==fingerprint and old_info.get('game_build')==build_id and old_info.get('adapter_version')==native.VERSION and old_info.get('catalog_selection')==selection_meta and old_info.get('catalog_sha256')==catalog_sha:
+                    return dict(added=0,modified=0,removed=0,files=len(paths),fingerprint=fingerprint,normalized=old_info.get('normalized')=='yes',changed=False,cache_mode='full_check',index_saved=save_index(current,fingerprint,build_id,selection,catalog_sha))
                 try: native_records, report=native.adapt(native_files)
                 except ValueError as e: raise SetupError('native_source_conflict') from e
                 # Explicit normalized catalog, if supplied, remains authoritative and isolated.
@@ -301,7 +327,7 @@ class Catalog:
                     previous_report=json.loads(old_info['native_report'])
                     new_sources={r['file']:r for r in report['sources']}
                     for old in previous_report['sources']:
-                        if old['records'] and old['file'] in new_sources and not new_sources[old['file']]['records']:
+                        if old['records'] and old['file'] in new_sources and not new_sources[old['file']]['records'] and not catalog_source.relevant(old['file'].removeprefix('root/')):
                             raise SetupError('native_schema_regression')
                 normalized_state='yes' if records[0] else 'no'
                 # Explicit backup via SQLite backup; source DB stays untouched until transaction.
@@ -312,8 +338,8 @@ class Catalog:
                 for table in ('entities','translations','encounters'): db.execute('DELETE FROM '+table)
                 for table,rows,cols in zip(('entities','translations','encounters'),records,(3,5,2)):
                     db.executemany('INSERT INTO '+table+' VALUES ('+','.join('?'*cols)+')',rows)
-                db.executemany('INSERT OR REPLACE INTO meta VALUES (?,?)',[('fingerprint',fingerprint),('game_build',build_id),('updated',now()),('normalized',normalized_state),('adapter_version',native.VERSION),('native_report',dump(report)),('catalog_mode','explicit' if normalized else 'native_partial' if records[0] else 'raw')]); db.commit()
-                return dict(added=added,modified=modified,removed=len(removed),files=len(paths),fingerprint=fingerprint,normalized=bool(records[0]),changed=True,adapter_records=report['records'],adapter_translations=report['translations'],adapter_sources=len(report['sources']),cache_mode='full_check',index_saved=save_index(current,fingerprint,build_id))
+                db.executemany('INSERT OR REPLACE INTO meta VALUES (?,?)',[('fingerprint',fingerprint),('game_build',build_id),('updated',now()),('normalized',normalized_state),('adapter_version',native.VERSION),('native_report',dump(report)),('catalog_selection',selection_meta),('catalog_sha256',catalog_sha),('catalog_mode','explicit' if normalized else 'native_partial' if records[0] else 'raw')]); db.commit()
+                return dict(added=added,modified=modified,removed=len(removed),files=len(paths),fingerprint=fingerprint,normalized=bool(records[0]),changed=True,adapter_records=report['records'],adapter_translations=report['translations'],adapter_sources=len(report['sources']),cache_mode='full_check',index_saved=save_index(current,fingerprint,build_id,selection,catalog_sha))
     def native_report(self):
         with self.connect() as db:
             row=db.execute("SELECT value FROM meta WHERE key='native_report'").fetchone()

@@ -38,7 +38,7 @@ def cached_start_allowed(db,game,root):
     The Reader still hashes the binary and validates every live binding.
     The usual full inventory check runs independently, and changed data restarts it.
     """
-    from .core import load_json, installation_identity, INDEX_SCHEMA, FULL_CHECK_SECONDS, stamp, native, dump, valid_setup_paths
+    from .core import load_json, installation_identity, INDEX_SCHEMA, FULL_CHECK_SECONDS, stamp, native, dump, valid_setup_paths, catalog_source, catalog_index_matches, catalog_inputs_match
     from .live import build_files
     try:
         if not valid_setup_paths(str(game),str(root)):return False
@@ -47,7 +47,17 @@ def cached_start_allowed(db,game,root):
         if not (index['schema']==INDEX_SCHEMA and index['installation']==installation_identity(game,root)
                 and index['adapter']==native.VERSION and info['adapter_version']==native.VERSION
                 and info['fingerprint']==index['fingerprint'] and info['game_build']==index['game_build']
-                and info['files']>0 and info['entities']>0):return False
+                and info['files']>0 and info['entities']>0 and catalog_index_matches(index,info)):return False
+        root=Path(root).resolve()
+        inputs=[root/p for p in catalog_source.MANIFESTS]
+        inputs.extend((root/'datos/contenido-servidor').glob('contenido-v*.json'))
+        catalog_paths={'root/'+rel:p for p in inputs
+                       if catalog_source.relevant(rel:=p.relative_to(root).as_posix())
+                       and p.is_file() and not p.is_symlink() and p.resolve().is_relative_to(root)}
+        catalog_stamps={name:list(stamp(p)) for name,p in catalog_paths.items()}
+        indexed_stamps={p:row['stamp'] for p,row in index['files'].items()
+                        if catalog_source.relevant(p.removeprefix('root/'))}
+        if catalog_stamps!=indexed_stamps or not catalog_inputs_match(index,catalog_paths):return False
         files={p.relative_to(game).as_posix():list(stamp(p)) for p in build_files(game)}
         if not files or files!=index['build_files']:return False
         with db.connect() as conn:previous=dict(conn.execute('SELECT path,sha FROM files'))

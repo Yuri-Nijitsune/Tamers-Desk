@@ -150,8 +150,9 @@ class View:
         rows=self.rows('activities');self.activity_rows_signature=rows
         info(p,'Catalog rules are not personal availability. No reset or reward is inferred from a battle alone.')
         bar=frame(p);bar.pack(fill='x')
-        category=tk.StringVar(value=self.sub if self.sub in ('All','NPC Boss','Leader','Raid','Card Duel','PvP') else 'All')
-        combo(bar,['All','Leader','Raid','NPC Boss','Card Duel','PvP'],category,lambda:self._activity_category(category.get())).pack(side='left')
+        categories=['All','Leader','Raid','NPC Boss','Card Duel','PvP','One-time reward']
+        category=tk.StringVar(value=self.sub if self.sub in categories else 'All')
+        combo(bar,categories,category,lambda:self._activity_category(category.get())).pack(side='left')
         show_inactive=tk.BooleanVar(value=getattr(self,'activity_show_inactive',False))
         def toggle():self.activity_show_inactive=show_inactive.get();self.render()
         ttk.Checkbutton(bar,text='Show inactive',variable=show_inactive,command=toggle).pack(side='right')
@@ -163,7 +164,8 @@ class View:
         def display():
             r=byid.get(self.selected)
             if r:
-                replace_text(self.activity_details,f"{r['name']} · {r['type']}\nMap: {r.get('stage') or 'Unknown'} · {r.get('reset','Unknown')}\nSource: {r.get('source')}\nPersonal eligibility: see local cooldown estimate below. Catalog active: {r.get('active')}")
+                eligibility='Unknown' if r.get('cooldown_hours') is None else 'Unknown. See any local timer estimate below.'
+                replace_text(self.activity_details,f"{r['name']} · {r['type']}\nMap: {r.get('stage') or 'Unknown'} · {r.get('reset','Unknown')}\nSource: {r.get('source')}\nPersonal eligibility: {eligibility}")
             else:replace_text(self.activity_details,'Select an activity.')
             self.update_activity_status()
         line(p);heading(p,'Live test')
@@ -387,7 +389,10 @@ class View:
         key=simpledialog.askstring(window_title('Known quest'),'Exact mission ID, if known (optional):',parent=self.window)
         if key is None:return
         known=self.app.backend.revealed_quest(key) if key and hasattr(self.app.backend,'revealed_quest') else None
-        name=simpledialog.askstring(window_title('Known quest'),'Name as revealed in your game:',initialvalue=known['name'] if known else '',parent=self.window)
+        prompt='Name as revealed in your game:'
+        if known and 'minimum_scenario' in known:prompt+=f"\nMinimum scenario in the local definition: {known['minimum_scenario']}"
+        if known and known.get('conditional_reward'):prompt+='\nThe definition includes a conditional reward.'
+        name=simpledialog.askstring(window_title('Known quest'),prompt,initialvalue=known['name'] if known else '',parent=self.window)
         if not name or not name.strip():return
         objective=simpledialog.askstring(window_title('Known quest'),'Current revealed objective (optional):',parent=self.window)
         if objective is None:return
@@ -470,6 +475,8 @@ class View:
             lo,hi=a.get('min_level'),a.get('max_level');rule=a.get('area_level_rule');lines.append(f"{a['name']} · {a['method'].split(' · ')[0]} · Lv. {lo if lo==hi else str(lo)+'–'+str(hi)}"+(f" · range {rule[0]}–{rule[1]}" if rule else ''))
         lines+=['','Observed levels (method unknown)']+[f"{a['name']} · {a['min_level']}–{a['max_level']}" for a in r.get('encounters',[])]
         lines+=['','Connections (destination, not exit coordinates)']+[a['name']+' ['+a['id']+']' for a in r.get('connections',[])]
+        if r.get('unresolved_destinations'):lines+=['','Unresolved destinations',*r['unresolved_destinations']]
+        if r.get('regions'):lines+=['','Regions',*(' · '.join(region) for region in r['regions'])]
         lines+=['',f"Fishing doors: {geo.get('fishing_points',0)}",'Conditional NPCs require verified flags; map marker availability depends on local PNG/mask.']
         replace_text(t,'\n'.join(lines))
         self.live_map_geo=geo;self.live_map_image=None;self.live_map_photo_key=None;self.live_map_transform=None
