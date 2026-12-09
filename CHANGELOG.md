@@ -1,0 +1,23 @@
+# Changelog
+
+## Unreleased documentation
+
+Consolidated project reference, Cloud environment setup, release evidence and test instructions.
+
+## Beta v1.0.4 — Activity Intelligence & Battle Statistics
+
+Added automatic battle observations, independent activity history, conservative candidate matching and user-confirmed local reward timing estimates. Diagnostics can include activity evidence by explicit selection. See [BETA_NOTES.md](BETA_NOTES.md), [README_DE.md](README_DE.md) and [TEST_RESULTS.txt](TEST_RESULTS.txt).
+
+## Earlier Beta releases
+
+- **v1.0.3.1** made diagnostics options toggle sliders and kept preview actions accessible with two-axis scrolling. The activity test workflow used read-only before/after measurements.
+- **v1.0.2** unified app branding and introduced a staged local data migration.
+- **v1.0.1** added animated local field previews for team views. [Release history](README_BETA_1_0_1_HISTORY.md) · [Test record](TEST_RESULTS_BETA_1_0_1_HISTORY.txt)
+- **v1.0** promoted the RC15 world knowledge foundation. [Release history](README_BETA_1_0_HISTORY.md) · [Test record](TEST_RESULTS_BETA_1_0_HISTORY.txt)
+
+## Release candidate and UI archives
+
+- [RC15 world knowledge](README_RC15_HISTORY.md) · [Test record](TEST_RESULTS_RC15_HISTORY.txt)
+- [RC14 inventory](README_RC14_HISTORY.md) · [RC14.1 reader progress](README_RC14_1_HISTORY.md)
+- [RC13 foundation and RC13.1 Deckbox](README_RC13_1_HISTORY.md) · [RC13.2 live Deckbox](README_RC13_2_HISTORY.md) · [RC13.3 typed live reader](README_RC13_3_HISTORY.md) · [RC13.4 Wishlist](README_RC13_4_HISTORY.md)
+- [RC12 Digipedia portrait scope and prior reader history](README_RC12_HISTORY.md) · [Original Asuka UI design](DESK_UI_ORIGINAL_README.md)
