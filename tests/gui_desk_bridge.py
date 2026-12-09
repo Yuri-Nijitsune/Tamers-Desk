@@ -17,6 +17,19 @@ class DeskIntegrationGUI(unittest.TestCase):
         self.desk.close();self.tmp.cleanup()
     def publish(self,s):
         self.app.process='detected';self.app.apply_reader(s);self.backend.refresh();self.desk.poll(initial=True);self.root.update_idletasks()
+    def test_detected_unsupported_reader_keeps_offline_desk(self):
+        from companion.reader_build import UNSUPPORTED_027
+        self.publish(dict(state='unavailable',reason='unsupported_assembly',
+                          reader_build=UNSUPPORTED_027.name,reader_components=UNSUPPORTED_027.report()))
+        snapshot=self.desk.snapshot
+        self.assertTrue(snapshot['reader']['process_detected'])
+        self.assertFalse(snapshot['reader']['connection_validated'])
+        self.assertEqual(snapshot['mode'],'offline')
+        canvas=self.desk.canvas
+        text=[canvas.itemcget(i,'text') for i in canvas.find_all() if canvas.type(i)=='text']
+        self.assertIn('GAME DETECTED',text)
+        self.assertTrue(any('Static data remains available' in t for t in text))
+        self.assertFalse(self.errors,self.errors)
     def test_activity_calendar_catalog_and_status(self):
         snap=self.backend.snapshot();snap.update(activity_catalog_ready=True,activity_ready=True,activities=[{'id':'Leader:3:0x200','name':'Leader','type':'Leader','stage':'0x200','reset':'24 h','active':True}],activity_test={'status':'idle','message':'Ready','events':0})
         self.backend.publish(snap);self.desk.poll(initial=True)

@@ -1,6 +1,6 @@
 # Known issues and verification gaps
 
-| Area | Beta v1.0.5 boundary |
+| Area | Beta v1.0.5.1 boundary |
 | --- | --- |
 | Windows | The baseline report leaves executable, Windows DPI and live gameplay verification open. Linux Xvfb covers compatible Tk tests. |
 | Battle identity | Map and enemy observations may match overlapping Raid and NPC definitions. Runtime group and battle type remain unverified. |
@@ -8,7 +8,8 @@
 | Cooldowns | Supported countdowns are local estimates anchored to confirmed rewards. Personal server cooldowns, eligibility and schedules remain unverified. |
 | Collection, stats and position | Reader evidence depends on build and session validation. Partial or stale data can be withheld. Experimental X/Z positions need field validation against actual maps. |
 | Assets | Local map and sprite availability depends on the configured installation. Sprite metadata and fixtures establish structure. Real rendering through the installed asset set still needs field verification. Movement previews are preset animations. |
-| Static provenance | The tested 0.2.7 installation has no fingerprint-compatible catalog. Catalog-dependent relationships and schedules may be unavailable. Cryptographic signatures and server authority remain unverified. |
+| Static provenance | The current 0.2.7 installation selects fingerprint-compatible catalog v18. Cryptographic signatures and server authority remain unverified. |
+| 0.2.7 Live Reader | The observed assembly and metadata lack a validated native profile. The Desk detects the process separately and leaves all live components disabled for this build. |
 | Map connections | Original door metadata points to `dw3:0x0` and `dw3:0x26D`, which lack map definitions in the tested installation. |
 | Dorumon | The mission definition omits objective flags. Automated objective progress remains unknown. |
 

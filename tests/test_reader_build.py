@@ -1,0 +1,81 @@
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from companion import live, reader_build
+from companion.app import App
+from companion.desk_bridge import normalize, reader_progress
+
+
+class ReaderBuildTests(unittest.TestCase):
+    def test_historical_profile_requires_all_three_fingerprints(self):
+        fingerprints = (reader_build.HISTORICAL_BUILD, reader_build.HISTORICAL_ASSEMBLY,
+                        reader_build.HISTORICAL_METADATA)
+        self.assertEqual(reader_build.select(*fingerprints).enabled, set(reader_build.COMPONENTS))
+        for index in range(len(fingerprints)):
+            changed = list(fingerprints)
+            changed[index] = 'different'
+            with self.subTest(index=index):
+                self.assertFalse(reader_build.select(*changed).enabled)
+
+    def test_027_is_identified_without_opening_process_or_reusing_cache(self):
+        fingerprints = {'GameAssembly.dll': reader_build.ASSEMBLY_027,
+                        'global-metadata.dat': reader_build.METADATA_027}
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            profile = root / 'reader_class_slots.json'
+            profile.write_text('old cached profile', encoding='utf-8')
+            events = []
+            with patch.object(live, 'inspect_build', return_value=('current', (), fingerprints)), \
+                    patch.object(live, 'WindowsMemory') as backend, \
+                    patch.object(live, 'load_class_slots') as cache:
+                worker = live.LiveWorker(1, root, {'0x200'}, 'current', events.append,
+                                         backend=backend, profile_path=profile)
+                worker.run()
+            backend.assert_not_called()
+            cache.assert_not_called()
+            self.assertEqual(profile.read_text(encoding='utf-8'), 'old cached profile')
+        sample = events[-1]
+        self.assertEqual(sample['reason'], 'unsupported_assembly')
+        self.assertEqual(sample['build'], 'current')
+        self.assertEqual(sample['reader_build'], reader_build.UNSUPPORTED_027.name)
+        self.assertEqual(sample['reader_components'], dict.fromkeys(reader_build.COMPONENTS, 'untested'))
+        args = dict(process='detected', fresh=True, configured=True)
+        self.assertIn('Static data remains available', reader_progress(sample, **args)['label'])
+        self.assertIsNone(normalize(sample, **args)['connection']['map_id'])
+
+    def test_matching_assembly_with_different_metadata_is_rejected(self):
+        with patch.object(live, 'inspect_build', return_value=('current', (), {
+                'GameAssembly.dll': reader_build.HISTORICAL_ASSEMBLY, 'global-metadata.dat': 'other'})), \
+                patch.object(live, 'WindowsMemory') as backend:
+            events = []
+            live.LiveWorker(1, Path('.'), {'0x200'}, 'current', events.append, backend=backend).run()
+        backend.assert_not_called()
+        self.assertEqual(events[-1]['reason'], 'unsupported_build')
+
+    def test_historical_profile_reaches_the_existing_backend(self):
+        build = reader_build.HISTORICAL_BUILD
+        hashes = {'GameAssembly.dll': reader_build.HISTORICAL_ASSEMBLY,
+                  'global-metadata.dat': reader_build.HISTORICAL_METADATA}
+        with patch.object(live, 'inspect_build', return_value=(build, (), hashes)), \
+                patch.object(live, 'stamps', return_value=()), \
+                patch.object(live, 'WindowsMemory', side_effect=live.ReaderError('read_access_denied')) as backend:
+            events = []
+            live.LiveWorker(1, Path('.'), {'0x200'}, build, events.append, backend=backend).run()
+        backend.assert_called_once_with(1, Path('.'))
+        self.assertEqual(events[-1]['reason'], 'read_access_denied')
+        self.assertEqual(events[-1]['reader_components']['current_map'], 'experimental')
+
+    def test_unchanged_rejected_install_does_not_repeat_worker(self):
+        from types import SimpleNamespace
+        root = Path('.')
+        worker = SimpleNamespace(thread=SimpleNamespace(is_alive=lambda: False),
+                                 rejected_stamp=(), pid=1, game=root)
+        app = SimpleNamespace(demo=False, cfg={'configured': True, 'game_dir': str(root)},
+                              process='detected', last_process={'pid': 1}, updating=False,
+                              retired_workers=[], worker=worker, live_next=0)
+        with patch.object(live, 'stamps', return_value=()), patch.object(live, 'LiveWorker') as start:
+            App.ensure_reader(app, 20)
+        start.assert_not_called()
+        self.assertEqual(app.live_next, 35)

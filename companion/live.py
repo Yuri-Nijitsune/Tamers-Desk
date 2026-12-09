@@ -13,9 +13,9 @@ import struct
 import threading
 import time
 from pathlib import Path
+from . import reader_build
 
 PROFILE='estado-partida-campo-anchor-2'
-SUPPORTED_ASSEMBLY='324fc5e1fdaef5b56e75a1974ee130c48e72e593e130f5f6683401cf94c15b56'
 PAGE=4096
 ROOT_GRACE=5.0
 MAX_SKIPPED=256*1024**2
@@ -39,13 +39,22 @@ def stamps(game):
     return tuple((str(p),p.stat().st_size,p.stat().st_mtime_ns) for p in build_files(game))
 
 def build_fingerprint(game):
+    build, before, _ = inspect_build(game)
+    return build,before
+
+def inspect_build(game):
     before=stamps(game); h=hashlib.sha256()
+    binaries={}
     for p in build_files(game):
         h.update(p.name.encode())
+        binary=hashlib.sha256() if p.name in ('GameAssembly.dll','global-metadata.dat') else None
         with p.open('rb') as f:
-            for block in iter(lambda:f.read(1024**2),b''): h.update(block)
+            for block in iter(lambda:f.read(1024**2),b''):
+                h.update(block)
+                if binary is not None:binary.update(block)
+        if binary is not None:binaries[p.name]=binary.hexdigest()
     if before!=stamps(game): raise ReaderError('build_changed_during_hash')
-    return h.hexdigest(),before
+    return h.hexdigest(),before,binaries
 
 class WindowsMemory:
     def __init__(self,pid,game):
@@ -479,6 +488,7 @@ class LiveWorker:
     def __init__(self,pid,game,known,expected_build,emit,backend=WindowsMemory,profile_path=None,battle_enabled=True,battle_revision=0,map_profile_provider=None):
         self.stop=threading.Event();self.battle_request=threading.Event();self.battle_cancel=threading.Event();self.pid=pid;self.game=Path(game);self.known=frozenset(filter(None,map(stage_id,known)));self.expected_build=expected_build;self.emit_callback=emit;self.backend=backend;self.profile_path=profile_path
         self.battle_mode=(bool(battle_enabled),battle_revision);self.applied_battle_revision=battle_revision;self.map_profile_provider=map_profile_provider
+        self.build_report={};self.rejected_stamp=None
     def set_battle_enabled(self,enabled,revision):
         self.battle_request.clear();self.battle_cancel.clear()
         self.battle_mode=(bool(enabled),revision)
@@ -486,23 +496,24 @@ class LiveWorker:
         self.thread=threading.Thread(target=self.run,daemon=True);self.thread.start()
     def close(self):self.stop.set()
     def emit(self,state,**kw):
-        if not self.stop.is_set():self.emit_callback(dict(state=state,profile=PROFILE,battle_revision=self.applied_battle_revision,**kw))
+        if not self.stop.is_set():self.emit_callback(dict(self.build_report,**kw,state=state,profile=PROFILE,battle_revision=self.applied_battle_revision))
     def run(self):
         mem=None
         try:
             if not self.known or not self.expected_build:raise ReaderError('catalog_required')
-            self.emit('checking_build'); build,stamp=build_fingerprint(self.game)
+            self.emit('checking_build'); build,stamp,hashes=inspect_build(self.game)
+            assembly=hashes.get('GameAssembly.dll');metadata=hashes.get('global-metadata.dat')
+            profile=reader_build.select(build,assembly,metadata) if self.backend is WindowsMemory else reader_build.FIXTURE
+            enabled=profile.enabled
+            self.build_report=dict(build=build,assembly_sha256=assembly,metadata_sha256=metadata,
+                                   reader_build=profile.name,reader_components=profile.report())
             if build!=self.expected_build:raise ReaderError('catalog_build_mismatch')
-            # Original reader explicitly restricts the GameAssembly build. Do the same.
-            if self.backend is WindowsMemory:
-                assembly=self.game/'GameAssembly.dll'
-                if not assembly.is_file():raise ReaderError('assembly_missing')
-                with assembly.open('rb') as f:
-                    h=hashlib.sha256()
-                    for block in iter(lambda:f.read(1024**2),b''):h.update(block)
-                if h.hexdigest()!=SUPPORTED_ASSEMBLY:
-                    self.emit('unavailable',reason='unsupported_assembly',assembly_sha256=h.hexdigest());return
-                if stamps(self.game)!=stamp:raise ReaderError('build_changed')
+            if 'current_map' not in enabled:
+                self.rejected_stamp=stamp
+                reason=('assembly_missing' if assembly is None else 'unsupported_assembly'
+                        if assembly!=reader_build.HISTORICAL_ASSEMBLY else 'unsupported_build')
+                self.emit('unavailable',reason=reason);return
+            if stamps(self.game)!=stamp:raise ReaderError('build_changed')
             mem=self.backend(self.pid,self.game)
             self.emit('connecting',build=build,profile_verified=False,validation='campo_root_crosscheck')
             from .party import PartyState,team_sample
@@ -511,19 +522,20 @@ class LiveWorker:
             from .battle_cache import BattleCache
             from .battle_observer import BattleObserver, EncounterMethodEvidence
             observer=BattleObserver();methods=EncounterMethodEvidence()
-            probe=ControllerProbe(BattleCache(Path(self.profile_path).parent,build,self.pid) if self.profile_path else None,passive=True);probe_enabled=self.battle_mode[0]
+            battle_supported={'battle_detection','enemy_identification','tech_scanner'}<=enabled
+            probe=ControllerProbe(BattleCache(Path(self.profile_path).parent,build,self.pid) if self.profile_path and battle_supported else None,passive=True);probe_enabled=self.battle_mode[0] and battle_supported
             party=PartyState();party_anchor=None;save_binding_revision=0;learned=False;slots_saved=False;live_samples=0
             profile_stage=None;map_profile=None;profile_at=0.
             from .personal_probe import sample as personal_sample
             personal_key=None;personal_at=0.;personal_bits=None;personal_probe={}
-            from .card_reader import CardReader, SUPPORTED_BUILD as CARD_BUILD
+            from .card_reader import CardReader
             from .static_roots import StaticRoots
             from .personal_reader import PersonalReader
             from .activity_live import LiveEvidence, online_status
             activity_live=LiveEvidence();activity_online={};activity_online_at=-1e9
             static_roots=StaticRoots();cards_reader=CardReader(static_roots);personal_reader=PersonalReader()
             card_collection=None;card_probe={};personal_data=None;personal_report={};last_battle_at=-1e9;display_confirmed_stage=None;display_confirmed_at=-1e9
-            typed_build=build==CARD_BUILD
+            typed_build=profile is reader_build.HISTORICAL
             root=None;previous=None;stable=0
             # New build-specific profiles, with the old single-profile file as migration input.
             profile_file=Path(self.profile_path).parent/'reader_profiles'/f'{build}.json' if self.profile_path else None
@@ -533,9 +545,12 @@ class LiveWorker:
                 if primary:return primary,False
                 if legacy:return legacy,True
                 return {},False
-            session_file=Path(self.profile_path).parent/'reader_session_binding.json' if self.profile_path else None
+            session_file=profile_file.with_suffix('.session.json') if profile_file else None
+            legacy_session=Path(self.profile_path).parent/'reader_session_binding.json' if self.profile_path else None
             saved_binding=None
             session_cache=load_session_binding(mem,session_file,self.pid,build,self.known)
+            if not session_cache:
+                session_cache=load_session_binding(mem,legacy_session,self.pid,build,self.known)
             cache,legacy_hit=profiles()
             # Module slots can be zero while Unity initializes a new process.
             # Only wait if a profile exists; cap extra delay at three seconds.
@@ -570,6 +585,7 @@ class LiveWorker:
             while not self.stop.is_set() and mem.alive():
                 if stamps(self.game)!=stamp:raise ReaderError('build_changed')
                 requested,revision=self.battle_mode
+                requested=requested and battle_supported
                 if revision!=self.applied_battle_revision or requested!=probe_enabled:
                     self.applied_battle_revision=revision;probe_enabled=requested;activity_live=LiveEvidence()
                     if not requested:self.battle_request.clear()
@@ -657,7 +673,8 @@ class LiveWorker:
                     previous=None;stable=0;root=None;self.emit('recovering',reason='ambiguous_objects');self.stop.wait(.5);continue
                 stable=stable+1 if previous==binding else 1;previous=binding
                 if stable>=3:
-                    sample=team_sample(mem,*root);team=party.observe(sample);live_samples+=1
+                    sample=team_sample(mem,*root) if 'live_team_tracker' in enabled else None
+                    team=party.observe(sample);live_samples+=1
                     # Confirm the map binding again after reading team data.
                     if active_binding(mem,*root,cache.get('field_roots',()),self.known)!=binding:
                         party.observe(None);previous=None;stable=0;self.emit('recovering',reason='binding_changed_during_team_read');continue
@@ -696,20 +713,22 @@ class LiveWorker:
                     # Small bounded sample, only while the normal active binding is validated.
                     if personal_key!=(root,binding) or time.monotonic()-personal_at>=1:
                         personal_at=time.monotonic();personal_key=(root,binding)
-                        try:personal_bits,personal_probe=personal_sample(mem,root,binding,self.known)
+                        try:
+                            if 'personal_inventory' in enabled:personal_bits,personal_probe=personal_sample(mem,root,binding,self.known)
                         except Exception:personal_bits,personal_probe=None,{'status':'probe_unavailable'}
                         try:
-                            if typed_build:card_collection,card_probe=cards_reader.read(mem,root,binding,self.known,self.stop)
+                            if 'card_collection' in enabled:card_collection,card_probe=cards_reader.read(mem,root,binding,self.known,self.stop)
                             else:card_collection,card_probe=None,{'status':'unsupported_build'}
                         except Exception:cards_reader.reset();card_collection,card_probe=None,{'status':'probe_unavailable'}
                         try:
-                            if typed_build:personal_data,personal_report=personal_reader.read(mem,root,binding,self.known)
+                            if {'personal_inventory','quest_state'}<=enabled:
+                                personal_data,personal_report=personal_reader.read(mem,root,binding,self.known)
                             else:personal_data,personal_report=None,{'status':'unsupported_build'}
                         except Exception:personal_reader.reset();personal_data,personal_report=None,{'status':'probe_unavailable'}
-                    activity_ev=activity_live.read(mem,probe,root) if typed_build and probe_enabled else {}
+                    activity_ev=activity_live.read(mem,probe,root) if 'activity_intelligence' in enabled and probe_enabled else {}
                     if time.monotonic()-activity_online_at>=1:
-                        activity_online_at=time.monotonic();activity_online=online_status(mem,static_roots) if typed_build else {'client_instance':'unsupported_build'}
-                    position=position_sample(mem,root,binding,self.known) if typed_build and not battle_enemy else None
+                        activity_online_at=time.monotonic();activity_online=online_status(mem,static_roots) if 'activity_intelligence' in enabled else {'client_instance':'unsupported_build'}
+                    position=position_sample(mem,root,binding,self.known) if 'player_position' in enabled and not battle_enemy else None
                     display_confirmed_stage=value;display_confirmed_at=time.monotonic()
                     self.emit('live_candidate',activity_evidence_live=activity_ev,activity_online=activity_online,save_binding_revision=save_binding_revision,map_id=value,player_position=position,player_position_status='candidate' if position else 'unavailable',build=build,profile_verified=False,personal_bits=personal_bits,personal_probe=personal_probe,personal_data=personal_data,personal_report=personal_report,card_collection=card_collection,card_probe=card_probe,**battle_info,battle_enemy=battle_enemy,observation_map_valid=bool(probe.pending is not None and observation_stage==value),validation='campo_root_crosscheck',party=team or [],party_status='candidate' if team else 'stabilizing' if sample else 'sample_unavailable',party_count=len(team or []),class_slots_saved=slots_saved,session_binding_saved=saved_binding is not None)
                     if not learned and self.profile_path and (team or live_samples>=10) and probe.phase not in ('stabilizing','candidate'):

@@ -100,3 +100,9 @@ These runs used Windows Python 3.14 with Pillow 12.2.0. The unit regressions cov
 A separate read-only smoke test imported 5,211 JSON files from the installed PranexWorld 0.2.7 into an isolated SQLite database. It projected 165 profiles, 278 enemy definitions, 440 groups, 705 techniques and 217 maps. All 14 catalog snapshots were incompatible with the installed fingerprint. The historical 0.2.6 manifest selected v15. The smoke test verified the Genbu group, four northern one-time sources, Dorumon lookup data, unresolved doors and sampled dialogue, NPC, sprite and arena records.
 
 For manual UI inspection use `python main.py --demo` or `python main.py --offline` with a graphical display. Pass `--state` with a temporary path to isolate Desk preferences. Review [UI_GUIDELINES.md](UI_GUIDELINES.md) for layout coverage and [README_DE.md](README_DE.md) for the existing Windows field workflow.
+
+## Beta v1.0.5.1 validation
+
+The complete suites passed with **359 unit tests and 46 Tk GUI tests** on Windows Python 3.14 and Pillow 12.2.0. New regressions cover exact build matching, rejecting unverified builds before process access, retaining legacy support, suppressing repeated retries, selecting v18, and distinguishing game detection from reader connection in the Desk.
+
+The Windows read-only smoke test imported **5,213 JSON files**, selected catalog **v18** in the SQLite index and both static projections, and confirmed the expected catalog hash. The unsupported 0.2.7 reader startup reported the build hashes and stopped before process access. Runtime behavior, packaged Windows DPI and the Windows release build remain unverified. [Component assessment](READER.md#build-compatibility-in-beta-v1051)

@@ -484,7 +484,7 @@ class App:
         elif state in ('checking_build','connecting'):
             mode='indeterminate';detail=self.tr('scan_preparing')
         elif state in ('recovering','unavailable','disconnected'):
-            detail=self.tr('scan_interrupted') if state=='disconnected' else self.tr('scan_not_ready')
+            detail=live.reader_build.unsupported_message(s) or (self.tr('scan_interrupted') if state=='disconnected' else self.tr('scan_not_ready'))
         bar=self.reader_progress
         if str(bar.cget('mode'))!=mode:
             bar.stop();bar.configure(mode=mode,value=0)
@@ -732,6 +732,11 @@ class App:
         if n<self.live_next:return
         self.live_next=n+15
         try:
+            if (self.worker and self.worker.rejected_stamp is not None
+                    and self.worker.pid==self.last_process['pid']
+                    and self.worker.game==Path(self.cfg['game_dir'])
+                    and self.worker.rejected_stamp==live.stamps(self.worker.game)):
+                return
             info=self.db.info();known=live.catalog_stages(self.db)
             if not known or not info.get('game_build'):
                 self.apply_reader(dict(state='unavailable',reason='catalog_required',profile=live.PROFILE));return

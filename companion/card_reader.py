@@ -6,7 +6,7 @@ import time
 from .live import active_binding, class_named, u64, i32, managed_string
 
 NS=b'Dw3.Cartas.Nucleo'; RED=b'Dw3.Red'; CARD_MAX=316
-SUPPORTED_BUILD='7e955cb53b2a10b25efa9e78da6ca8531c84ed35e00989a95150a1e088c22e01'
+from .reader_build import HISTORICAL_BUILD as SUPPORTED_BUILD
 
 def typed(mem,p,name,ns):
     return bool(p and p%8==0 and class_named(mem,u64(mem,p),name,ns))

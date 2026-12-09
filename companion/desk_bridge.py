@@ -13,7 +13,7 @@ from backend_example import DeskBridge
 from .app import App
 from .field_sprites import FieldSprites
 from .core import valid_nickname, valid_setup_paths, installation_identity, load_json
-from . import beta_features, observations, desk_knowledge, item_state, world_knowledge, activity
+from . import beta_features, observations, desk_knowledge, item_state, world_knowledge, activity, reader_build
 
 LANG = {'English':'en', 'Deutsch':'de', 'Español':'es', 'Português':'pt'}
 
@@ -61,7 +61,7 @@ def reader_progress(sample, *, process, fresh, configured, demo=False, battle_en
     if state=='validating':return result('Validating game state',fraction(sample.get('samples'),3),True)
     if state in ('checking_build','connecting'):return result('Checking game build' if state=='checking_build' else 'Connecting',busy=True)
     if state=='disconnected':return result('Disconnected')
-    if state=='unavailable':return result('Reader unavailable')
+    if state=='unavailable':return result(reader_build.unsupported_message(sample) or 'Reader unavailable')
     if not fresh:return result('Waiting for reader',busy=True)
     battle=sample.get('battle_state')
     if battle_enabled and state in ('live_candidate','recovering') and battle in ('request_search','class_name_search','class_reference_search','controller_search'):
@@ -452,7 +452,7 @@ class DeskBackend(DeskBridge):
         ext=self.extended if base_key and self.extended_key==base_key else None
         if ext:
             snap['inventory'].update(items=ext['items'],rules=ext['inventory_rules'],catalog_ready=True,ownership_verified=False)
-            snap['cards']=ext['cards'];snap['boosters']=ext['boosters'];snap['deck_rules']=dict(ext['deck_rules'] or {},client_deck_size=40,client_max_copies=4,client_collection_cap=9,client_last_collectible=314) if s.get('build')=='7e955cb53b2a10b25efa9e78da6ca8531c84ed35e00989a95150a1e088c22e01' else ext['deck_rules']
+            snap['cards']=ext['cards'];snap['boosters']=ext['boosters'];snap['deck_rules']=dict(ext['deck_rules'] or {},client_deck_size=40,client_max_copies=4,client_collection_cap=9,client_last_collectible=314) if s.get('reader_components',{}).get('card_collection')=='experimental' else ext['deck_rules']
             snap['extended_report']=dict(ext['report'])
             snap['activities']=ext.get('activities',[])
             world=ext.get('world')
@@ -521,7 +521,8 @@ class DeskBackend(DeskBridge):
         snap['modules']={'Team Zone':'RC10 reader','Live Battle':'Enabled' if a.cfg['battle_enabled'] else 'Disabled','Digipedia':'Local catalog + optional Digi-API portraits','World Map':'Local map geometry · experimental position' if snap.get('world_knowledge') else 'Current area only','Inventory':('Experimental live inventory' if snap['inventory'].get('ownership_candidate') else 'Waiting for confirmed item quantities') if ext else 'Not connected','Quest Journal':('Experimental live flags + manual journal' if snap.get('quest_live_candidate') else 'Local manual journal; static definitions indexed') if ext else 'Local manual journal','Deckbox':('Experimental live collection + local plans' if snap['card_collection']['status']=='stable_candidate' else 'Static cards + local plans; collection unknown') if ext else 'Not connected','Rankings':'Not connected','News':'Not connected','Activities':'Static catalog + automatic candidate history' if ext else 'Not connected'}
         snap['databases']={'Items':len(snap['inventory']['items']),'Cards':len(snap['cards']),'Quest definitions':ext['report']['quest_definitions'] if ext else 0,'Tamers Desk':'Existing local database','Digimon':len(snap['digimon']),'Encounters':'Local observations retained','Sprite database':'Local game images','Digi-API':'Digipedia only'}
         snap['reader_progress']=reader_progress(s,process=a.process,configured=a.cfg['configured'],demo=a.demo,fresh=0<=time.monotonic()-a.live_at<2.5,battle_enabled=a.cfg['battle_enabled'])
-        snap['reader']={k:s.get(k) for k in ('state','phase','reason','battle_state','battle_reason','battle_discovery_source','battle_hint_to_candidate_seconds','recovery_scope','player_position_status') if s.get(k) is not None}
+        snap['reader']={k:s.get(k) for k in ('state','phase','reason','build','reader_build','reader_components','assembly_sha256','metadata_sha256','battle_state','battle_reason','battle_discovery_source','battle_hint_to_candidate_seconds','recovery_scope','player_position_status') if s.get(k) is not None}
+        snap['reader'].update(process_detected=a.process=='detected',connection_validated=bool(live_stage))
         snap['logs']=list(self.events[-20:]);snap['integration']='rc10_single_owner';snap['battle']['enabled']=a.cfg['battle_enabled']
         # Only exact current slot/name image matches; no demo image fallback.
         old_images=self.images;self.images={}
