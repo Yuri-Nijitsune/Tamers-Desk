@@ -46,3 +46,11 @@ Die nativen Windows-EXE-Dateieigenschaften werden beim Windows-Build erzeugt. Ei
 ## Funktionsstand
 
 Für alle unveränderten Funktionen und die Feldtest-Hinweise siehe `README_BETA_1_0_1_HISTORY.md`. Historische Versionsnamen und Installationspfade dort sind nur Archivinformationen.
+
+## Automatisierte Tests und Windows-Builds
+
+GitHub Actions führt die Linux-Tests bei Pull Requests und Pushes auf `main`
+aus. Windows-x64-Pakete werden bei manuellen Workflow-Starts und Pushes von
+Versions-Tags mit dem Präfix `v` erstellt. Build-Downloads und
+Fehlerdiagnosen stehen 14 Tage lang bereit. Die Anleitung für Download,
+Prüfsumme und Veröffentlichung steht in [BUILD.md](BUILD.md).
