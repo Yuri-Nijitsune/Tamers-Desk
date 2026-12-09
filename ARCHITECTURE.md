@@ -18,3 +18,7 @@
 `companion/app_paths.py` resolves the shared data directory and stages a one-time migration from supported legacy locations. SQLite backups include committed WAL data, and the staged directory is published only after the copy succeeds. Close the previous app before migration. Existing destination data takes precedence. Desk preferences are stored under `ui/settings.json`; reader configuration and SQLite knowledge belong to the companion service. See [DIAGNOSTICS.md](DIAGNOSTICS.md) for persistent records.
 
 The static database refresh replaces derived tables and writes the catalog selection in one transaction. Cache validation checks the installation identity, input hashes and indexed stamps, including supported manifests and catalog files. The index records the selected snapshot's path and SHA-256. Settings, `user.sqlite3`, diagnostics and activity history live outside the derived tables.
+
+Reader events carry a monotonic observation timestamp through the UI queue. The app applies the Reader's component profile before forwarding an observation to the Desk, diagnostics or persistence. Battle presentation and the Tech-Scanner can clear separately when their compatible evidence differs.
+
+Process discovery runs independently of the Reader worker. The app tracks the selected executable's path, PID and creation time. An identity change invalidates the Reader generation, so queued events from a previous process cannot update the new selection. Runtime diagnostics retain discovery, build compatibility and connection as separate values.

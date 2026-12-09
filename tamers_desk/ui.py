@@ -80,7 +80,11 @@ class Desk:
         reader=self.snapshot.get('reader',{})
         connected=reader.get('connection_validated',conn.get('connected'))
         detected=reader.get('process_detected',self.snapshot.get('reader_progress',{}).get('busy'))
-        status='DEMO MODE' if mode=='demo' else 'GAME CONNECTED' if connected else 'GAME DETECTED' if detected else 'GAME DISCONNECTED'
+        process=reader.get('process_discovery',{}).get('state')
+        unavailable={'installation_missing':'INSTALLATION MISSING','waiting':'NO CLIENT VISIBLE',
+                     'error':'DISCOVERY UNAVAILABLE','access_denied':'PROCESS ACCESS DENIED',
+                     'multiple':'MULTIPLE GAME CLIENTS'}
+        status='DEMO MODE' if mode=='demo' else 'GAME CONNECTED' if connected else 'GAME DETECTED' if detected else unavailable.get(process,'GAME DISCONNECTED')
         c.create_text(*self.xy(15,536),text=status,anchor='w',font=self.font(10,True),fill=GOLD if mode=='demo' else MINT if connected else '#E590A9')
         c.create_text(*self.xy(175,536),text='Area: '+str(conn.get('area') or '—')[:28],anchor='w',font=self.font(9),fill='#C5DEF2');c.create_text(*self.xy(380,536),text='Team: '+(' / '.join(str(x.get('name','?')) for x in team) or '—')[:45],anchor='w',font=self.font(9),fill='#C5DEF2')
         unread=sum(r.get('id') not in self.state.data['read_news'] for r in news);c.create_text(*self.xy(690,536),text=f'News: {unread} unread',anchor='w',font=self.font(9),fill='#C5DEF2')
@@ -210,6 +214,7 @@ class Desk:
             def identity(rows):return [(r.get('id'),r.get('name'),r.get('level'),r.get('asset'),r.get('species_id')) for r in rows or []]
             reader_keys=('process_detected','connection_validated')
             reader_changed=any(new.get('reader',{}).get(k)!=old.get('reader',{}).get(k) for k in reader_keys)
+            reader_changed=reader_changed or (new.get('reader',{}).get('process_discovery',{}).get('state')!=old.get('reader',{}).get('process_discovery',{}).get('state'))
             if hasattr(self,'canvas') and (reader_changed or any(new.get(f)!=old.get(f) for f in ('mode','connection','news','status','image_revision')) or identity(new.get('team'))!=identity(old.get('team')) or bool(new.get('reader_progress',{}).get('busy'))!=bool(old.get('reader_progress',{}).get('busy'))):self.draw_desk()
             if new.get('reader_progress')!=old.get('reader_progress') and hasattr(self,'canvas'):self.draw_reader_progress()
             deps={'Rankings':['rankings'],'News & Updates':['news'],'Activity Calendar':['activities','activity_test','activity_ready','activity_catalog_ready'],'Digipedia':['digimon','team','portrait_revision','world_revision'],'Inventory':['inventory'],'Quest Journal':['quests','journal_scope','quest_live_candidate'],'World Map':['map'],'Deckbox':['cards','boosters','deck_rules','card_collection'],'Tools & Diagnostics':['status','connection','modules','databases','logs','reader'],'Live Battle':['battle','connection'],'Team Zone':['team'],'Settings':[]}
@@ -219,8 +224,10 @@ class Desk:
                     continue
                 fields=deps.get(k,['team']);
                 changed=new.get('mode')!=old.get('mode') or any((identity(new.get(f))!=identity(old.get(f)) if f=='team' and k in ('Digipedia','Team Zone') else new.get(f)!=old.get(f)) for f in fields)
+                if k=='Live Battle':
+                    changed=changed or scanner_available(new)!=scanner_available(old)
                 if changed:v.refresh()
-                elif k=='Live Battle' and hasattr(self.backend,'image'):
+                elif k=='Live Battle' and scanner_available(new) and hasattr(self.backend,'image'):
                     name=(new.get('battle',{}).get('enemy') or {}).get('name');image=self.backend.image('enemy',name)
                     if getattr(v,'source_image',None) is not image:v.refresh()
         if not initial:self.poll_job=self.root.after(500,self.poll)
@@ -240,6 +247,13 @@ class Desk:
                 except tk.TclError:pass
         if hasattr(self.backend,'close'):self.backend.close()
         self.root.destroy()
+
+def scanner_available(snapshot):
+    reader=snapshot.get('reader',{})
+    if 'reader_components' not in reader:return True
+    components=reader['reader_components']
+    return isinstance(components,dict) and components.get('tech_scanner') in ('experimental','verified')
+
 
 class Scanner:
     """Fixed logical display; all contents scale as one unit. No data-driven resizing."""
@@ -261,7 +275,9 @@ class Scanner:
         poly([(56,5),(304,5),(355,55),(355,396),(302,455),(58,455),(5,396),(5,55)],'#303D54','#8190A4',2)
         poly([(5,110),(17,110),(23,119),(23,204),(17,213),(5,213)],'#64878B','#94ADB0');poly([(355,110),(343,110),(337,119),(337,204),(343,213),(355,213)],'#64878B','#94ADB0')
         text(64,29,'DIGIVICE',TEXT,15,bold=True);text(64,44,'TECH-SCANNER',MUTED,8);text(303,35,'×',TEXT,18,'center',True);rect(30,58,330,397,BG,BORDER);rect(31,59,329,86,PANEL);text(41,73,'LIVE BATTLE',MINT,10,bold=True)
-        d=self.app.snapshot.get('battle',{}) or {};state=d.get('state','offline');enemy=d.get('enemy') or {};mode=self.app.snapshot.get('mode');self.source_image=self.app.backend.image('enemy',enemy.get('name')) if hasattr(self.app.backend,'image') else None;text(318,73,state.upper(),GOLD,10,'e');ellipse(282,35,3,MINT if state!='offline' else '#FF4655')
+        d=self.app.snapshot.get('battle',{}) or {}
+        if not scanner_available(self.app.snapshot):d={}
+        state=d.get('state','offline');enemy=d.get('enemy') or {};mode=self.app.snapshot.get('mode');self.source_image=self.app.backend.image('enemy',enemy.get('name')) if hasattr(self.app.backend,'image') else None;text(318,73,state.upper(),GOLD,10,'e');ellipse(282,35,3,MINT if state!='offline' else '#FF4655')
         if state=='active' and enemy:
             rect(41,97,120,180,PANEL,BORDER);
             if mode=='demo' and enemy.get('name')=='Numemon':

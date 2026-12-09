@@ -19,17 +19,42 @@ class DeskIntegrationGUI(unittest.TestCase):
         self.app.process='detected';self.app.apply_reader(s);self.backend.refresh();self.desk.poll(initial=True);self.root.update_idletasks()
     def test_detected_unsupported_reader_keeps_offline_desk(self):
         from companion.reader_build import UNSUPPORTED_027
+        self.publish(sample())
+        self.app.last_process={'state':'detected','pid':42,'name':'PranexWorld-DW3.exe',
+                               'path':str(Path(self.app.cfg['game_dir'])/'PranexWorld-DW3.exe'),'session_id':3}
         self.publish(dict(state='unavailable',reason='unsupported_assembly',
-                          reader_build=UNSUPPORTED_027.name,reader_components=UNSUPPORTED_027.report()))
+                          build='fixture-build',reader_build=UNSUPPORTED_027.name,reader_components=UNSUPPORTED_027.report(),
+                          display_map_id='0x200',display_map_stale=True,
+                          battle_enemy={'name':'Stale enemy'},player_position={'x':10}))
         snapshot=self.desk.snapshot
         self.assertTrue(snapshot['reader']['process_detected'])
         self.assertFalse(snapshot['reader']['connection_validated'])
+        self.assertEqual(snapshot['reader']['process_discovery']['pid'],42)
+        self.assertEqual(snapshot['reader']['build_fingerprint'],'fixture-build')
+        self.assertEqual(snapshot['reader']['build_compatibility'],'unsupported')
         self.assertEqual(snapshot['mode'],'offline')
+        self.assertIsNone(snapshot['map']['current_id'])
+        self.assertIsNone(snapshot['battle']['enemy'])
+        self.assertEqual(snapshot['team'],[])
         canvas=self.desk.canvas
         text=[canvas.itemcget(i,'text') for i in canvas.find_all() if canvas.type(i)=='text']
         self.assertIn('GAME DETECTED',text)
         self.assertTrue(any('Static data remains available' in t for t in text))
         self.assertFalse(self.errors,self.errors)
+
+    def test_scanner_clears_when_only_its_compatibility_changes(self):
+        from companion.reader_build import HISTORICAL
+        live_sample=sample(reader_components=HISTORICAL.report())
+        self.publish(live_sample)
+        scanner=self.desk.open('Live Battle')
+        self.root.update()
+        def labels():
+            return [scanner.c.itemcget(i,'text') for i in scanner.c.find_all() if scanner.c.type(i)=='text']
+        self.assertIn('ACTIVE',labels())
+        self.publish(dict(live_sample,reader_components=HISTORICAL.report()|{'tech_scanner':'untested'}))
+        self.assertEqual(self.desk.snapshot['battle']['state'],'active')
+        self.assertIn('OFFLINE',labels())
+        self.assertNotIn('ACTIVE',labels())
     def test_activity_calendar_catalog_and_status(self):
         snap=self.backend.snapshot();snap.update(activity_catalog_ready=True,activity_ready=True,activities=[{'id':'Leader:3:0x200','name':'Leader','type':'Leader','stage':'0x200','reset':'24 h','active':True}],activity_test={'status':'idle','message':'Ready','events':0})
         self.backend.publish(snap);self.desk.poll(initial=True)

@@ -43,7 +43,7 @@ def normalize(sample, *, process, fresh, configured, demo=False, battle_enabled=
         quests=[],inventory={'bits':sample.get('personal_bits') if stage and sample.get('personal_probe',{}).get('bits_status')=='stable_candidate' and type(sample.get('personal_bits')) is int and sample['personal_bits']>=0 else None,'items':[]},cards=[],boosters=[],deck_rules=None,activities=[],rankings=[],news=[],map={'placeholder':True,'current_id':None,'areas':[]})
 
 
-def reader_progress(sample, *, process, fresh, configured, demo=False, battle_enabled=True):
+def reader_progress(sample, *, process, fresh, configured, demo=False, battle_enabled=True, discovery=None):
     """Use measured bytes for the current phase only; no fabricated ETA."""
     def result(label, percent=None, busy=False):
         return {'label':label,'percent':percent,'busy':busy}
@@ -53,7 +53,16 @@ def reader_progress(sample, *, process, fresh, configured, demo=False, battle_en
         return None
     if demo:return result('Demo mode')
     if not configured:return result('Setup required')
-    if process!='detected':return result('Waiting for game')
+    if process!='detected':
+        if (discovery or {}).get('reason')=='path_mismatch':
+            return result('Game executable outside configured installation')
+        labels={'installation_missing':'Game installation not found',
+                'waiting':'No game client visible',
+                'not_detected':'Waiting for game',
+                'error':'Process discovery unavailable',
+                'access_denied':'Game process access denied',
+                'multiple':'Multiple matching game processes'}
+        return result(labels.get(process,'Process discovery unavailable'))
     state=sample.get('state','idle');phase=sample.get('phase')
     if state=='scanning':
         names={'class_names':'Class names 1/3','class_references':'Class references 2/3','object_references':'Game objects 3/3'}
@@ -61,7 +70,13 @@ def reader_progress(sample, *, process, fresh, configured, demo=False, battle_en
     if state=='validating':return result('Validating game state',fraction(sample.get('samples'),3),True)
     if state in ('checking_build','connecting'):return result('Checking game build' if state=='checking_build' else 'Connecting',busy=True)
     if state=='disconnected':return result('Disconnected')
-    if state=='unavailable':return result(reader_build.unsupported_message(sample) or 'Reader unavailable')
+    if state=='unavailable':
+        labels={'read_access_denied':'Reader access denied',
+                'access_denied':'Game process access denied',
+                'stale_pid':'Game process restarted. Checking again.',
+                'configured_game_path_mismatch':'Game executable outside configured installation'}
+        return result(reader_build.unsupported_message(sample) or labels.get(sample.get('reason'),'Reader unavailable'))
+    if sample.get('reason')=='sample_expired':return result('Live observation stale',busy=True)
     if not fresh:return result('Waiting for reader',busy=True)
     battle=sample.get('battle_state')
     if battle_enabled and state in ('live_candidate','recovering') and battle in ('request_search','class_name_search','class_reference_search','controller_search'):
@@ -508,8 +523,11 @@ class DeskBackend(DeskBridge):
                 tracker=self.activity_intelligence
                 auto_session=session
                 if not fresh and tracker.session and session[:2]==tracker.session[:2]:auto_session=tracker.session
+                enabled=bool(a.worker and a.cfg['battle_enabled'] and not a.demo and a.process=='detected'
+                             and reader_build.permits(s,'activity_intelligence'))
                 try:
-                    tracker.observe(s,auto_session,snap['activities'],enabled=bool(a.worker and a.cfg['battle_enabled'] and not a.demo and a.process=='detected'),sample_id=a.live_at if fresh else None) if fresh or tracker.session!=auto_session or not a.worker or not a.cfg['battle_enabled'] or a.process!='detected' else None
+                    if fresh or tracker.session!=auto_session or not enabled:
+                        tracker.observe(s,auto_session,snap['activities'],enabled=enabled,sample_id=a.live_at if fresh else None)
                     if self.activity_manual_cache[0]!=session[1]:self.activity_manual_cache=(session[1],self.activity_probe.export(session[1])['reports'])
                     tracker.error=None
                 except (OSError,ValueError,TypeError) as e:tracker.error=type(e).__name__
@@ -520,9 +538,9 @@ class DeskBackend(DeskBridge):
         snap['status']=dict(application='Ready' if a.cfg['configured'] else 'Setup required',database='Checking' if a.updating else a.db_status or ('Catalog ready' if fingerprint else 'Not validated'),last_action=self.message,catalog_projection=self.last_catalog_error or ('Ready' if self.catalog else 'Waiting'))
         snap['modules']={'Team Zone':'RC10 reader','Live Battle':'Enabled' if a.cfg['battle_enabled'] else 'Disabled','Digipedia':'Local catalog + optional Digi-API portraits','World Map':'Local map geometry · experimental position' if snap.get('world_knowledge') else 'Current area only','Inventory':('Experimental live inventory' if snap['inventory'].get('ownership_candidate') else 'Waiting for confirmed item quantities') if ext else 'Not connected','Quest Journal':('Experimental live flags + manual journal' if snap.get('quest_live_candidate') else 'Local manual journal; static definitions indexed') if ext else 'Local manual journal','Deckbox':('Experimental live collection + local plans' if snap['card_collection']['status']=='stable_candidate' else 'Static cards + local plans; collection unknown') if ext else 'Not connected','Rankings':'Not connected','News':'Not connected','Activities':'Static catalog + automatic candidate history' if ext else 'Not connected'}
         snap['databases']={'Items':len(snap['inventory']['items']),'Cards':len(snap['cards']),'Quest definitions':ext['report']['quest_definitions'] if ext else 0,'Tamers Desk':'Existing local database','Digimon':len(snap['digimon']),'Encounters':'Local observations retained','Sprite database':'Local game images','Digi-API':'Digipedia only'}
-        snap['reader_progress']=reader_progress(s,process=a.process,configured=a.cfg['configured'],demo=a.demo,fresh=0<=time.monotonic()-a.live_at<2.5,battle_enabled=a.cfg['battle_enabled'])
+        snap['reader_progress']=reader_progress(s,process=a.process,configured=a.cfg['configured'],demo=a.demo,fresh=0<=time.monotonic()-a.live_at<2.5,battle_enabled=a.cfg['battle_enabled'],discovery=a.last_process)
         snap['reader']={k:s.get(k) for k in ('state','phase','reason','build','reader_build','reader_components','assembly_sha256','metadata_sha256','battle_state','battle_reason','battle_discovery_source','battle_hint_to_candidate_seconds','recovery_scope','player_position_status') if s.get(k) is not None}
-        snap['reader'].update(process_detected=a.process=='detected',connection_validated=bool(live_stage))
+        snap['reader'].update(a.runtime_report())
         snap['logs']=list(self.events[-20:]);snap['integration']='rc10_single_owner';snap['battle']['enabled']=a.cfg['battle_enabled']
         # Only exact current slot/name image matches; no demo image fallback.
         old_images=self.images;self.images={}

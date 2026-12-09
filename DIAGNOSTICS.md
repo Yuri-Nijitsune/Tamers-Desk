@@ -17,6 +17,10 @@ Catalog diagnostics report the installation version, installed data fingerprint,
 
 Reader diagnostics distinguish process detection from a current validated connection. They record the composite build, GameAssembly and metadata fingerprints when available, the recognized profile, and a per-component compatibility assessment. A repeat check for the same unchanged unsupported build is suppressed. Historical events and activity records remain available.
 
+The Reader tab and the local ZIP's `runtime_report.json` report the configured paths, visible client and launcher candidates, executable identity and selection result, build compatibility, connection state and last attempt and successful observation timestamps. An empty process list describes the discovery environment's visibility. See [the user-session verification command](READER.md#beta-v1053-process-discovery).
+
+Use [the standalone runtime validator](RUNTIME_VALIDATION.md) for a normal-desktop process and build snapshot without opening Tamers Desk. It exports a text report and a separate JSON report, and can compare a later capture with a pre-restart baseline.
+
 Open diagnostics from Tamers Desk, select the categories needed for the issue, generate the preview and review the contents before exporting a local ZIP. Activity evidence is opt-in. Reports can include local identity, activity details and system context. Keep personal data and tester logs out of commits, release bundles and shared examples. Use synthetic fixtures for reproducible regressions.
 
 For a reader issue, record the app version, platform, game build where known, reader state and steps that reproduce it. To investigate a battle observation, use the manual field scenario in [README_DE.md](README_DE.md) and distinguish a candidate, a user-confirmed result and a user-confirmed reward. Keep interrupted records intact and explain the evidence gaps. Export is local and requires a separate user action to share.

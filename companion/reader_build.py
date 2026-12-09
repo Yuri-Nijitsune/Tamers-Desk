@@ -13,6 +13,51 @@ COMPONENTS = (
     'enemy_identification', 'tech_scanner', 'personal_inventory', 'card_collection',
     'quest_state', 'activity_intelligence',
 )
+SAMPLE_MAX_AGE = 2.5
+BUILD_REPORT_KEYS = ('build', 'assembly_sha256', 'metadata_sha256', 'reader_build', 'reader_components')
+
+
+def permits(sample, component):
+    if 'reader_components' not in sample:
+        return True  # Legacy in-process fixtures use the pre-profile sample format.
+    report = sample['reader_components']
+    return isinstance(report, dict) and report.get(component) in ('experimental', 'verified')
+
+
+def filter_observations(sample):
+    """Keep disabled components out of the UI, history and observation database."""
+    if 'reader_components' not in sample:
+        return sample
+    result = dict(sample)
+    map_enabled = permits(sample, 'current_map')
+
+    def remove_unless(component, keys):
+        if not (map_enabled and permits(sample, component)):
+            for key in keys:
+                result.pop(key, None)
+
+    remove_unless('current_map', ('map_id', 'display_map_id', 'display_map_stale', 'observation_map_valid'))
+    remove_unless('live_team_tracker', ('party', 'party_status', 'party_count'))
+    remove_unless('player_position', ('player_position', 'player_position_status'))
+    remove_unless('battle_detection', tuple(k for k in sample if k.startswith('battle_') and k != 'battle_revision'))
+    remove_unless('enemy_identification', ('battle_enemy', 'observation_map_valid'))
+    remove_unless('personal_inventory', ('personal_bits', 'personal_probe'))
+    remove_unless('card_collection', ('card_collection', 'card_probe'))
+    remove_unless('activity_intelligence', ('activity_evidence_live', 'activity_online'))
+
+    inventory = map_enabled and permits(sample, 'personal_inventory')
+    quests = map_enabled and permits(sample, 'quest_state')
+    if not inventory or not quests:
+        keys = ({'items', 'bag', 'equipment'} if inventory else set()) | ({'flags', 'vars', 'scenario'} if quests else set())
+        for field in ('personal_data', 'personal_report'):
+            value = sample.get(field)
+            if isinstance(value, dict):
+                result[field] = {k: v for k, v in value.items() if k in keys}
+            else:
+                result.pop(field, None)
+    if not map_enabled and result.get('state') in ('live_candidate', 'recovering'):
+        result.update(state='unavailable', reason='unsupported_build')
+    return result
 
 
 @dataclass(frozen=True)

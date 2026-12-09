@@ -1,5 +1,21 @@
 # Changelog
 
+## Beta v1.0.5.4 — Local runtime validator
+
+- Compare PowerShell and native discovery from the user's desktop and export process identities, build evidence and catalog compatibility.
+- Compare captures before and after a manual restart using PID and process creation time. Keep the 0.2.7 Reader disabled until runtime compatibility is established.
+
+## Beta v1.0.5.3 — Process discovery and runtime diagnostics
+
+- Discover the configured client through Windows process metadata. Report the launcher separately and reject ambiguous paths or stale process identities.
+- Report discovery, build compatibility, connection and live component status independently. Include runtime evidence in the local diagnostic ZIP.
+
+## Beta v1.0.5.2 — Reader observation freshness
+
+- Expire delayed samples using the Reader timestamp and suppress live data for unsupported components.
+- Clear the Tech-Scanner when its capability becomes unavailable while preserving supported battle observations.
+- Confirm catalog v18 remains available with the 0.2.7 native Reader disabled. Record the field validation blockers in [READER.md](READER.md#beta-v1052-recovery-assessment).
+
 ## Beta v1.0.5.1 — Reader build compatibility
 
 - Require build-specific evidence before opening the read-only Windows backend. Retain the historical profile and identify the observed 0.2.7 build as unsupported.

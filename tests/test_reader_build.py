@@ -9,6 +9,50 @@ from companion.desk_bridge import normalize, reader_progress
 
 
 class ReaderBuildTests(unittest.TestCase):
+    def test_components_drop_only_their_unsupported_observations(self):
+        sample = dict(state='live_candidate', map_id='0x200', display_map_id='0x201',
+                      party=[{'name': 'Fixture'}], player_position={'x': 2},
+                      battle_state='candidate', battle_enemy={'name': 'Fixture enemy'},
+                      personal_bits=100, personal_data={'items': {'1': 2}, 'flags': {'f': True}},
+                      personal_report={'items': 'stable_candidate', 'flags': 'stable_candidate'},
+                      card_collection={1: 2}, activity_evidence_live={'token': 1})
+        cases = {
+            'live_team_tracker': 'party', 'player_position': 'player_position',
+            'battle_detection': 'battle_state', 'enemy_identification': 'battle_enemy',
+            'personal_inventory': 'personal_bits', 'card_collection': 'card_collection',
+            'activity_intelligence': 'activity_evidence_live',
+        }
+        for component, field in cases.items():
+            with self.subTest(component=component):
+                report=reader_build.HISTORICAL.report() | {component: 'untested'}
+                output=reader_build.filter_observations(dict(sample,reader_components=report))
+                self.assertNotIn(field,output)
+                self.assertEqual(output['map_id'],'0x200')
+        report=reader_build.HISTORICAL.report() | {'quest_state': 'untested'}
+        output=reader_build.filter_observations(dict(sample,reader_components=report))
+        self.assertEqual(output['personal_data'],{'items': {'1': 2}})
+        self.assertNotIn('flags',output['personal_report'])
+        blocked=reader_build.filter_observations(dict(sample,reader_components=reader_build.UNSUPPORTED_027.report()))
+        self.assertEqual(blocked['state'],'unavailable')
+        for field in ('map_id','display_map_id',*cases.values()):
+            self.assertNotIn(field,blocked)
+        self.assertEqual(blocked['personal_data'],{})
+
+    def test_delayed_sample_uses_original_observation_time(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+
+        app=SimpleNamespace(cfg={'battle_enabled': True}, battle_revision=0, demo=True, updating=False,
+                            live_state={'state': 'unavailable'}, live_at=0, last_team=[],
+                            startup_metrics={}, started_at=90, live_signature=None, live_history=[],
+                            log=Mock(), refresh_live=Mock())
+        with patch('companion.app.time.monotonic',return_value=100):
+            App.apply_reader(app,{'state':'recovering','display_map_id':'0x201'},observed_at=97)
+            self.assertEqual(app.live_state['state'],'unavailable')
+            App.apply_reader(app,{'state':'live_candidate','map_id':'0x200'},observed_at=98)
+        self.assertEqual(app.live_state['map_id'],'0x200')
+        self.assertEqual(app.live_at,98)
+
     def test_historical_profile_requires_all_three_fingerprints(self):
         fingerprints = (reader_build.HISTORICAL_BUILD, reader_build.HISTORICAL_ASSEMBLY,
                         reader_build.HISTORICAL_METADATA)

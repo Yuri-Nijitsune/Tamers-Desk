@@ -13,7 +13,7 @@ import struct
 import threading
 import time
 from pathlib import Path
-from . import reader_build
+from . import process_discovery, reader_build
 
 PROFILE='estado-partida-campo-anchor-2'
 PAGE=4096
@@ -74,7 +74,7 @@ class WindowsMemory:
             buf=C.create_unicode_buffer(32768); n=W.DWORD(len(buf))
             if not k.QueryFullProcessImageNameW(self.handle,0,buf,C.byref(n)): raise ReaderError('image_path_unavailable')
             p=Path(buf.value)
-            if p.name.casefold() not in ('pranexworld-dw3.exe','pranexworld dw3.exe') or p.parent.resolve()!=game.resolve(): raise ReaderError('configured_game_path_mismatch')
+            if not process_discovery.installation_match(p,game): raise ReaderError('configured_game_path_mismatch')
             if hasattr(k,'IsWow64Process2'):
                 k.IsWow64Process2.argtypes=[W.HANDLE,C.POINTER(W.USHORT),C.POINTER(W.USHORT)];k.IsWow64Process2.restype=W.BOOL
                 pm=W.USHORT();nm=W.USHORT()
@@ -87,12 +87,7 @@ class WindowsMemory:
         code=W.DWORD();return bool(self.handle and self.k.GetExitCodeProcess(self.handle,C.byref(code)) and code.value==259)
     def process_token(self):
         # Creation FILETIME distinguishes recycled PIDs and survives app restarts.
-        f=self.k.GetProcessTimes
-        f.argtypes=[W.HANDLE,*([C.POINTER(W.FILETIME)]*4)];f.restype=W.BOOL
-        created,exited,kernel,user=(W.FILETIME() for _ in range(4))
-        if not self.alive() or not f(self.handle,C.byref(created),C.byref(exited),C.byref(kernel),C.byref(user)):
-            return None
-        return (int(created.dwHighDateTime)<<32)|int(created.dwLowDateTime)
+        return process_discovery.creation_time(self.k,self.handle) if self.alive() else None
     def read(self,addr,n):
         if not self.handle or not 0x10000<=addr<0x800000000000 or n<=0 or n>CHUNK:return b''
         buf=C.create_string_buffer(n); got=C.c_size_t()
@@ -485,10 +480,11 @@ def nearby_roots(mem,base,old_root,stop,*,radius=262144):
 
 
 class LiveWorker:
-    def __init__(self,pid,game,known,expected_build,emit,backend=WindowsMemory,profile_path=None,battle_enabled=True,battle_revision=0,map_profile_provider=None):
+    def __init__(self,pid,game,known,expected_build,emit,backend=WindowsMemory,profile_path=None,battle_enabled=True,battle_revision=0,map_profile_provider=None,expected_creation=None):
         self.stop=threading.Event();self.battle_request=threading.Event();self.battle_cancel=threading.Event();self.pid=pid;self.game=Path(game);self.known=frozenset(filter(None,map(stage_id,known)));self.expected_build=expected_build;self.emit_callback=emit;self.backend=backend;self.profile_path=profile_path
         self.battle_mode=(bool(battle_enabled),battle_revision);self.applied_battle_revision=battle_revision;self.map_profile_provider=map_profile_provider
         self.build_report={};self.rejected_stamp=None
+        self.expected_creation=expected_creation
     def set_battle_enabled(self,enabled,revision):
         self.battle_request.clear();self.battle_cancel.clear()
         self.battle_mode=(bool(enabled),revision)
@@ -500,21 +496,28 @@ class LiveWorker:
     def run(self):
         mem=None
         try:
-            if not self.known or not self.expected_build:raise ReaderError('catalog_required')
-            self.emit('checking_build'); build,stamp,hashes=inspect_build(self.game)
+            self.emit('checking_build')
+            if self.expected_creation is not None:
+                image=process_discovery.inspect_image(self.pid)
+                if image.get('reason'):raise ReaderError(image['reason'])
+                if image.get('created')!=self.expected_creation:raise ReaderError('stale_pid')
+                if not process_discovery.installation_match(image['path'],self.game):raise ReaderError('configured_game_path_mismatch')
+            build,stamp,hashes=inspect_build(self.game)
             assembly=hashes.get('GameAssembly.dll');metadata=hashes.get('global-metadata.dat')
             profile=reader_build.select(build,assembly,metadata) if self.backend is WindowsMemory else reader_build.FIXTURE
             enabled=profile.enabled
             self.build_report=dict(build=build,assembly_sha256=assembly,metadata_sha256=metadata,
                                    reader_build=profile.name,reader_components=profile.report())
-            if build!=self.expected_build:raise ReaderError('catalog_build_mismatch')
+            if self.expected_build and build!=self.expected_build:raise ReaderError('catalog_build_mismatch')
             if 'current_map' not in enabled:
                 self.rejected_stamp=stamp
                 reason=('assembly_missing' if assembly is None else 'unsupported_assembly'
                         if assembly!=reader_build.HISTORICAL_ASSEMBLY else 'unsupported_build')
                 self.emit('unavailable',reason=reason);return
+            if not self.known or not self.expected_build:raise ReaderError('catalog_required')
             if stamps(self.game)!=stamp:raise ReaderError('build_changed')
             mem=self.backend(self.pid,self.game)
+            if self.expected_creation is not None and process_token(mem)!=self.expected_creation:raise ReaderError('stale_pid')
             self.emit('connecting',build=build,profile_verified=False,validation='campo_root_crosscheck')
             from .party import PartyState,team_sample
             from .position_reader import sample as position_sample

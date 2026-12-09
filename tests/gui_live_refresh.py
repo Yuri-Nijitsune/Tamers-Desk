@@ -73,7 +73,7 @@ class LiveRefreshGUI(unittest.TestCase):
             root,app=self.make_app(Path(d))
             try:
                 widget=app.team_sprites[0]; count=app.ui_counts['layout_builds']
-                app.last_detect=time.monotonic();app.events.put(('process',{'state':'waiting'}));app.events.put(('updated',{'changed':False,'cache_mode':'installation_index'}))
+                app.last_detect=time.monotonic();app.events.put(('process',(app.cfg['game_dir'],{'state':'waiting'})));app.events.put(('updated',{'changed':False,'cache_mode':'installation_index'}))
                 app.tick()
                 self.assertIs(app.team_sprites[0],widget);self.assertEqual(app.ui_counts['layout_builds'],count)
                 app.events.put(('updated',{'changed':True,'cache_mode':'full_check'}));app.tick()

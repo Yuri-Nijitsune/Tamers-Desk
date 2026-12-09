@@ -25,6 +25,60 @@ All ten 0.2.7 components remain disabled. Windows validation used the installed 
 
 Class profiles and accepted map and battle session bindings are scoped by build fingerprint. Legacy files are migration inputs whose build, process and binding checks still apply. New session files use build-specific names. Unchanged unsupported builds are not rehashed repeatedly while the same process and installation are detected. A setup change, binary change, new process or manual restart can trigger a fresh check.
 
+## Beta v1.0.5.2 recovery assessment
+
+The configured Windows installation still has the same 0.2.7 native build and compatible static catalog v18. The installation guide describes online play through the launcher. The public game and support pages do not document a local telemetry or companion interface. The available Windows query and read interface is already used by the historical Reader. It does not establish a native layout for a different build. [PranexWorld game overview](https://pranexworld.com/en/juego/) · [PranexWorld support FAQ](https://pranexworld.com/en/apoyar/)
+
+Codex's shell did not list a PranexWorld client. Beta v1.0.5.3 verification found that this view could omit the running client, as documented below. The disk-only startup check identified 0.2.7 and refused live reads before opening a process. None of the ten components in the table above gained new live evidence. The historical layout remains an experimental reader profile, and the five incompatible historical TypeInfo slots documented above remain the blocker for reusing those roots. Catalog v18 can supply stage names and static definitions. Current map, roster, coordinates, combat and personal state still require fresh observations from a validated source.
+
+The Desk now expires queued observations from their original timestamp. Its publication path removes data for unsupported components before showing or recording them. In particular, a held map cannot appear on an unsupported build, and the Tech-Scanner clears independently of the battle view.
+
+Field comparisons remain open. With an authorized observation source and an operator already playing normally, compare the map and roster at startup and after reconnect. Compare map and position through a manual transition, team changes through the normal menu, and battle and enemy state at entry and exit. Check that the corresponding fields become unknown when observations stop. Use the component-specific checks above for inventory, cards, quests and activity.
+
+## Beta v1.0.5.3 process discovery
+
+The desktop window inventory confirmed both `E:\Games\PranexWorld DW3\cliente\PranexWorld-DW3.exe` and `E:\Games\PranexWorld DW3\PranexWorld DW3 Launcher.exe` were open. PowerShell and the Win32 Tool Help snapshot in the Codex execution environment each saw five processes in the restricted view, with the shell in session 7. Both omitted the game processes. The previous `tasklist` command failed there with a credential error, and the CIM query could not access a CIM resource. These are execution-environment limitations. The desktop window inventory did not supply the game PID or Windows session ID.
+
+Tamers Desk uses Tool Help for process listing and opens only a limited-query handle to candidate clients for image path, session ID and creation time. A launcher is reported separately. A same-named executable outside the configured client folder or a recycled PID cannot be selected as the Reader target. Enumeration failure and access denied remain distinct from an empty visible result. Build validation is a subsequent check and leaves a detected process visible even when the Reader cannot connect. The Reader's existing query/read rights and build allowlist still apply. [Microsoft Tool Help reference](https://learn.microsoft.com/en-us/windows/desktop/api/tlhelp32/nf-tlhelp32-createtoolhelp32snapshot) · [Microsoft process access rights](https://learn.microsoft.com/en-us/windows/desktop/ProcThread/process-security-and-access-rights)
+
+To confirm the user-session IDs and paths, run this from a regular PowerShell window on the same desktop as the game:
+
+```powershell
+Get-Process -Name 'PranexWorld-DW3','PranexWorld DW3','PranexWorld DW3 Launcher' |
+    Select-Object ProcessName, Id, Path, SessionId
+```
+
+The installed files still identify the unsupported 0.2.7 native build, and the isolated static index still selects v18. A normal-session Tamers Desk restart with the game open and reconnection after a manual game restart remain field checks. Every 0.2.7 live component still has its untested, disabled status listed above.
+
+## Beta v1.0.5.4 local validator
+
+Use the [local runtime validation workflow](RUNTIME_VALIDATION.md) to compare native discovery and PowerShell before and after a manual game restart. The user's normal PowerShell saw both game processes in session 7, the same session ID reported inside Codex. The source of the visibility restriction beyond that execution environment remains unestablished. The validator separates process visibility, static compatibility and expected Reader availability without starting a Reader connection.
+
+## Confirmed desktop discovery and 0.2.7 recovery gate
+
+The user supplied the results of a normal-desktop Beta v1.0.5.4 capture from **2026-12-09 16:57:11.995665 UTC**. Native discovery and PowerShell agreed on the client and launcher identities in session 7. The observed client PID was 6652 and the launcher PID was 28364. The capture reported no discovery errors, selected compatible catalog v18, and classified the installed native build above as unsupported. Its Reader connection field was `not_tested`. Desktop process discovery is established for this observation.
+
+### Source assessment
+
+The installation guide and public materials reviewed did not document a companion API, supported telemetry export, or permission to apply the historical native layouts to 0.2.7. The installed client directory exposed no documented runtime feed. The visible Unity `Player.log` was empty at inspection and `Player-prev.log` was historical. Neither supplied a documented, fresh observation contract. Static catalog and map files can resolve names and identifiers once a live source supplies them. A process handle alone supplies no gameplay values. [PranexWorld game overview](https://pranexworld.com/en/juego/) · [PranexWorld support FAQ](https://pranexworld.com/en/apoyar/)
+
+The historical metadata reports bind typed roots and dictionary metadata to the old assembly and metadata hashes. The 0.2.7 fingerprints differ, and the previous read-only comparison found zero of five old TypeInfo slot values at their recorded locations. Keep the old profile pinned. Reuse typed-evidence validation, active-save binding checks, sample consistency and expiry, and static name resolution with a new supported data source. [Historical TypeInfo evidence](TYPEINFO_VALIDATION.json) · [Historical dictionary evidence](DICTIONARY_METADATA_VALIDATION.json)
+
+| Component | 0.2.7 state | Evidence still needed |
+| --- | --- | --- |
+| Current map | Untested, disabled | Authorized active stage with current save or session identity. Compare two distinct stages and a return transition against the visible game. |
+| Live Team Tracker | Untested, disabled | Active roster and stable slot identity across a team change. |
+| Player position | Untested, disabled | Current player coordinates bound to the same map and session, with known units and axes. |
+| Battle detection | Untested, disabled | Active battle identity and consistent entry and exit observations. |
+| Enemy identification | Untested, disabled | Confirmed enemy slots tied to that active battle. |
+| Tech-Scanner | Untested, disabled | Validated combat fields and their distinction from static technique references. |
+| Personal inventory | Untested, disabled | Active-save item counts and container semantics. |
+| Card collection | Untested, disabled | Typed collection and deck evidence. The old TypeInfo locations cannot establish it on this build. |
+| Quest state | Untested, disabled | Active-save quest flags and conditions with known semantics. |
+| Activity Intelligence | Untested, disabled | Independently validated battle and personal observations, with reward and outcome evidence. |
+
+No live component was restored in this assessment. The runtime control remains closed for 0.2.7 until a developer-supported feed or explicitly authorized build-specific Reader contract is available and the first map observations can be checked in normal gameplay.
+
 - Use the active build, current binding, freshness and structural cross-checks before publishing observations. Handle unavailable, stale, unsupported and ambiguous evidence explicitly. A static map hint may prioritize candidates. Preserve unknown live opponents.
 - `static_roots.py`, the personal and card readers, and `position_reader.py` expose typed or cross-checked evidence with scope limits. Metadata reports support structure and build provenance. Live values require runtime verification. [TYPEINFO_VALIDATION.json](TYPEINFO_VALIDATION.json) · [DICTIONARY_METADATA_VALIDATION.json](DICTIONARY_METADATA_VALIDATION.json)
 - Activity Intelligence consumes stable, cross-checked battle candidates while the Battle Reader is enabled. Enemy sequence, map and static group names provide matching candidates. Overlap between Raid and NPC definitions stays visible. Type-checked completion and recognized strings can supply experimental outcome candidates on known builds.

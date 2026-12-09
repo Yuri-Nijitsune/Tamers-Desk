@@ -106,3 +106,23 @@ For manual UI inspection use `python main.py --demo` or `python main.py --offlin
 The complete suites passed with **359 unit tests and 46 Tk GUI tests** on Windows Python 3.14 and Pillow 12.2.0. New regressions cover exact build matching, rejecting unverified builds before process access, retaining legacy support, suppressing repeated retries, selecting v18, and distinguishing game detection from reader connection in the Desk.
 
 The Windows read-only smoke test imported **5,213 JSON files**, selected catalog **v18** in the SQLite index and both static projections, and confirmed the expected catalog hash. The unsupported 0.2.7 reader startup reported the build hashes and stopped before process access. Runtime behavior, packaged Windows DPI and the Windows release build remain unverified. [Component assessment](READER.md#build-compatibility-in-beta-v1051)
+
+## Beta v1.0.5.2 validation
+
+Windows Python 3.14 passed the complete suites with **361 unit tests and 47 Tk GUI tests**. Synthetic cases exercised a delayed map event, component-specific publication, a live-to-unsupported transition and a Tech-Scanner-only compatibility change.
+
+The installed 0.2.7 client files reproduced the startup gate before process access, and an isolated static import indexed **5,213 JSON files** and selected **v18**. No live client was available to validate startup, reconnect or gameplay observations. The tests used fixtures and did not update existing user settings, activity or diagnostic files.
+
+## Beta v1.0.5.3 validation
+
+The complete Windows suites passed with **370 unit tests and 47 Tk GUI tests**. Process fixtures covered an unsupported running build, a launcher without a client, a missing installation, an incorrect executable path, multiple candidates, enumeration failure, access denied, PID reuse and stale attachment. The GUI verified that process detection and an unsupported Reader can appear together without publishing stale live data.
+
+The desktop inventory verified the running launcher and client paths. PowerShell and Tool Help inside Codex could not enumerate either process, although the limited-query probe could read the shell-side Python process identity. The disk-only build check recognized the installed unsupported build. A fresh isolated index imported **5,213 JSON files** and selected **v18**. Application restart and game restart/reconnection in the user's desktop session remain unverified. [Discovery evidence and local command](READER.md#beta-v1053-process-discovery)
+
+## Beta v1.0.5.4 validation
+
+The complete Windows suites passed with **378 unit tests and 47 Tk GUI tests**. Validator tests cover same-session visibility differences, denied identities, enumeration errors, separate launcher comparison, reused PIDs, report formats and output protection.
+
+A Windows smoke run of the direct Python entry point generated both reports against the installed 0.2.7 files. It selected catalog v18, classified the native build as unsupported and reported that neither enumerator could see a client from Codex's session 7 execution environment. The PowerShell wrapper parsed without errors. Codex's authorization manager blocked running the script file. Normal-desktop capture and real-client reconnect remain unverified. [Local instructions and expected reports](RUNTIME_VALIDATION.md)
+
+The subsequent user-run desktop capture confirmed native and PowerShell process discovery agreed in session 7. A new complete Windows suite run passed **378 unit tests and 47 GUI tests**. A separate static audit imported **5,213 JSON files**, selected v18 in both projections, and found no absent catalog table among the 35 referenced module keys. No live gameplay observations or reconnect tests were performed. [Reader assessment](READER.md#confirmed-desktop-discovery-and-027-recovery-gate) · [Catalog audit](GAME_DATA.md#catalog-v18-fallback-audit)

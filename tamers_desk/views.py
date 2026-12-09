@@ -714,7 +714,15 @@ class View:
         show()
     def tools(self,p):
         v=tk.BooleanVar(value=self.dev);ttk.Checkbutton(p,text='Developer Mode',variable=v,command=lambda:self._bool('dev',v.get())).pack(anchor='e')
-        conn=self.data.get('connection',{});status=self.data.get('status',{}); label(p,'Game connected' if conn.get('connected') else 'Game disconnected',MINT if conn.get('connected') else GOLD,17,True).pack(pady=12);info(p,'Application: '+str(status.get('application','Unknown'))+'  |  Database: '+str(status.get('database','Unknown')))
+        conn=self.data.get('connection',{});status=self.data.get('status',{});reader=self.data.get('reader',{})
+        connected=reader.get('connection_validated',conn.get('connected'))
+        if connected:heading_text='Reader connected'
+        elif reader.get('process_detected'):heading_text='Game detected'
+        else:heading_text=self.data.get('reader_progress',{}).get('label','Game disconnected')
+        label(p,heading_text,MINT if connected else GOLD,17,True).pack(pady=12)
+        if reader.get('process_detected') and not connected:
+            info(p,self.data.get('reader_progress',{}).get('label','Reader unavailable'))
+        info(p,'Application: '+str(status.get('application','Unknown'))+'  |  Database: '+str(status.get('database','Unknown')))
         button(p,'Update Database',lambda:self.app.request('update_database',{})).pack(fill='x',pady=8)
         live_bridge=self.data.get('integration')=='rc10_single_owner'
         if live_bridge:
