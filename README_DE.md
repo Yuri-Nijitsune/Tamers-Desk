@@ -46,3 +46,17 @@ Die nativen Windows-EXE-Dateieigenschaften werden beim Windows-Build erzeugt. Ei
 ## Funktionsstand
 
 Für alle unveränderten Funktionen und die Feldtest-Hinweise siehe `README_BETA_1_0_1_HISTORY.md`. Historische Versionsnamen und Installationspfade dort sind nur Archivinformationen.
+
+## Automatisierte Tests und Windows-Builds
+
+Der GitHub-Actions-Workflow **CI and Windows build** startet bei Pull Requests,
+bei Pushes auf `main` und manuell über **Actions → CI and Windows build → Run workflow**.
+Nach den Unit- und GUI-Tests unter Linux führt der Windows-x64-Runner dieselben
+Tests aus, baut die Anwendung mit PyInstaller und prüft den Start der erzeugten
+EXE in einer isolierten Umgebung.
+
+Nach erfolgreichem Lauf steht unter **Artifacts** der Download
+**Tamers-Desk-Windows-x64** bereit. Er enthält das versionierte Windows-ZIP,
+`SHA256.txt`, `BUILD_ENVIRONMENT.txt` und `smoke.json`. Zum Starten das innere
+ZIP vollständig entpacken und `TamersDesk.exe` ausführen. Vor einer öffentlichen
+Verteilung ist weiterhin ein Windows-Feldtest mit dem Spiel erforderlich.
