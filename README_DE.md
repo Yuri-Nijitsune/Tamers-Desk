@@ -49,14 +49,8 @@ Für alle unveränderten Funktionen und die Feldtest-Hinweise siehe `README_BETA
 
 ## Automatisierte Tests und Windows-Builds
 
-Der GitHub-Actions-Workflow **CI and Windows build** startet bei Pull Requests,
-bei Pushes auf `main` und manuell über **Actions → CI and Windows build → Run workflow**.
-Nach den Unit- und GUI-Tests unter Linux führt der Windows-x64-Runner dieselben
-Tests aus, baut die Anwendung mit PyInstaller und prüft den Start der erzeugten
-EXE in einer isolierten Umgebung.
-
-Nach erfolgreichem Lauf steht unter **Artifacts** der Download
-**Tamers-Desk-Windows-x64** bereit. Er enthält das versionierte Windows-ZIP,
-`SHA256.txt`, `BUILD_ENVIRONMENT.txt` und `smoke.json`. Zum Starten das innere
-ZIP vollständig entpacken und `TamersDesk.exe` ausführen. Vor einer öffentlichen
-Verteilung ist weiterhin ein Windows-Feldtest mit dem Spiel erforderlich.
+GitHub Actions führt die Linux-Tests bei Pull Requests und Pushes auf `main`
+aus. Windows-x64-Pakete werden bei manuellen Workflow-Starts und Pushes von
+Versions-Tags mit dem Präfix `v` erstellt. Build-Downloads und
+Fehlerdiagnosen stehen 14 Tage lang bereit. Die Anleitung für Download,
+Prüfsumme und Veröffentlichung steht in [BUILD.md](BUILD.md).

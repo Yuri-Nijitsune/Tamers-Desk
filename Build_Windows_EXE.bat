@@ -7,7 +7,7 @@ if errorlevel 1 (
 ) else (
   py -3 -m venv .buildenv || goto fail
 )
-.buildenv\Scripts\python.exe -m pip install "pyinstaller>=6.11,<7" "pillow>=11,<13" || goto fail
+.buildenv\Scripts\python.exe -m pip install "pyinstaller>=6.11,<7" "Pillow==12.2.0" || goto fail
 .buildenv\Scripts\python.exe build_windows.py || goto fail
 echo Build and frozen startup check passed. See release folder.
 pause
