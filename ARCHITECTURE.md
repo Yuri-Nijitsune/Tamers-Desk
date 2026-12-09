@@ -1,0 +1,18 @@
+# Architecture
+
+## Startup and presentation
+
+- `main.py` starts the Tk Asuka Desk with `companion.desk_bridge.DeskBackend` by default. `--demo` and `--offline` use the corresponding backends in `tamers_desk/backend.py` and separate settings files. `--state` overrides Desk UI settings. `--legacy` opens `companion.app` directly. `--self-test <directory>` invokes the release smoke check.
+- `tamers_desk/ui.py` owns the Desk shell and pop-outs. `tamers_desk/views.py` renders view content. `tamers_desk/backend.py` defines the UI contract, fixture backends and view helpers. `backend_example.py` and `snapshot_example.json` illustrate the integration.
+- `DeskBackend` wraps the companion service, normalizes current samples, projects catalog data and handles app actions such as database refresh, reader settings and export preview. Keep view code dependent on normalized state and backend actions.
+
+## Data flow and ownership
+
+| Flow | Modules | Output |
+| --- | --- | --- |
+| Local sources into the app-owned index | `core.py`, `native.py`, `knowledge.py` under `companion/` | SQLite-backed knowledge and source evidence |
+| Static projections | `world_knowledge.py`, `desk_knowledge.py`, `activity.py`, sprite modules | Digipedia, map, inventory and calendar data |
+| Windows observations | `live.py`, `static_roots.py`, battle, personal and card reader modules | Build- and session-scoped candidates and progress |
+| Activity tracking | `activity.py`, `activity_live.py`, `activity_intelligence.py` | Manual captures, automatic records and local estimates |
+
+`companion/app_paths.py` resolves the shared data directory and stages a one-time migration from supported legacy locations. SQLite backups include committed WAL data, and the staged directory is published only after the copy succeeds. Close the previous app before migration. Existing destination data takes precedence. Desk preferences are stored under `ui/settings.json`; reader configuration and SQLite knowledge belong to the companion service. See [DIAGNOSTICS.md](DIAGNOSTICS.md) for persistent records.
