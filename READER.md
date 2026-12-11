@@ -2,6 +2,8 @@
 
 The Windows reader uses query and read access in `companion/live.py`. Keep access strictly read-only. Game automation, memory modification and manipulation of server communication are prohibited. Linux tests exercise fixture and offline paths.
 
+For Beta v1.0.5.5, see the [production profile definitions and 0.2.7 compatibility matrix](READER_PROFILES.md).
+
 ## Build compatibility in Beta v1.0.5.1
 
 `companion/reader_build.py` selects native read capabilities before the process is opened. The historical profile requires the exact recorded composite build, GameAssembly and IL2CPP metadata fingerprints. The reader still checks the process image path, active map and save binding, and freshness. A compatible static catalog is independent of native reader compatibility.
@@ -87,3 +89,27 @@ No live component was restored in this assessment. The runtime control remains c
 - A matched activity can be manually confirmed after observation completes. Local timing requires explicit victory and activity reward confirmation and a supported rule. The baseline uses 24 hours for eligible Leader records and applicable static rules for card duels, including 20 hours where specified. Keep unknown schedules and server eligibility unknown.
 
 See [DIAGNOSTICS.md](DIAGNOSTICS.md) for evidence retention and [KNOWN_ISSUES.md](KNOWN_ISSUES.md) for open verification.
+
+### Independent local log source (Beta v1.0.5.6)
+
+The 0.2.7 native profile remains disabled. The user validated an independent local Player.log event stream in normal Windows gameplay. Asuka now uses the separately labeled log projection for last reported map, team, Bits and single initial opponent data; see [LOCAL_LOG_READER.md](LOCAL_LOG_READER.md). This neither validates native offsets nor provides continuous movement or battle stats. The Windows integrated UI still requires field testing.
+
+## Beta v1.0.5.7 – Local log battle extension
+
+The separate log projection accepts structured client battle events with explicit slot and species IDs, last reported resource changes, and result/credit observations. This does not enable native Reader capabilities. Base team species obtained from unique catalog-name matches are candidates only. Session-only battle statistics do not activate the historical activity tracker or infer personal raid contributions, item ownership or cooldowns. See [LOCAL_LOG_READER.md](LOCAL_LOG_READER.md#beta-v1057--structured-battle-observations-and-local-sprites).
+
+
+### Beta v1.0.5.8 local log observations
+
+The local log roster is retained across ordinary map changes with unchanged observation time and an awaiting-update marker. Completed battle context may support local calendar candidates; no native permission or validation state changes. See [LOCAL_LOG_READER.md](LOCAL_LOG_READER.md).
+
+
+### Beta v1.0.5.9 local raid observations
+
+The observed 0.2.7 Zanbamon raid had a group bridge header before the own combat marker, then an initial boss row and a structured raid formation. The final JSON and bridge result both reported `derrota_grupo`, while the generic field event reported `huida`. Preserve the explicit group defeat, not the generic field event. An ended fight can also finalize at a subsequent map boundary or new own fight. The formation stores only counts and a corroborated boss identity; opaque encounter IDs and player identities are discarded. Calendar matching requires a unique active Raid row with the same boss name and stage. Group slots do not establish ownership, and group damage or reward totals are not personal contribution. A result containing zero Bits and an empty reward list is not proof of reward ineligibility or receipt. Track the result and explicit credit independently. No persistent activity history or cooldown inference is enabled.
+
+## Beta v1.0.6.0 – stability baseline
+All ten components now have separate observation statuses. Local log map/team/battle reports are usable within their limited contracts; coordinates are event-based, Bits do not establish inventory ownership, and scanner stats are incomplete. Card collection and quest state lack validated dynamic sources. Session battle records are not a persistent activity history. Native 0.2.7 compatibility remains unsupported; no offsets or capabilities were enabled.
+
+### v1.0.6.1 partial menu and battle observations
+Use the local log to project explicit order changes, successful equipment slot assignments, last item use, encounter-level reports and applied battle stat modifiers. No item quantity or ownership is reconstructed from deltas. A menu event does not refresh the original resource snapshot. Do not equate encounter level with species-specific level, or modifiers with base stats. See LOCAL_LOG_READER.md. Native profile remains disabled for 0.2.7.

@@ -722,12 +722,18 @@ class App:
         elif any(v in ('experimental','verified') for v in components.values()):compatibility='supported_profile'
         else:compatibility='unestablished'
         connection='connected' if connected else 'stale' if reason=='sample_expired' or state=='live_candidate' else state
+        evidence={key:dict(item) for key,item in sample.get('reader_evidence',{}).items()}
+        for item in evidence.values():
+            if item['enabled'] and connection in ('stale','unavailable','disconnected'):
+                status=live.reader_build.Status.STALE if connection=='stale' else live.reader_build.Status.UNAVAILABLE
+                item['runtime_status']=status.value
         return dict(configured_installation=self.cfg['data_dir'] or None,
                     configured_client_folder=self.cfg['game_dir'] or None,
                     process_discovery=dict(info,state=self.process),
                     process_detected=self.process=='detected',connection_validated=connected,
                     reader_connection=connection,build_fingerprint=sample.get('build'),
                     build_compatibility=compatibility,reader_components=components,
+                    reader_evidence=evidence,metadata_version=sample.get('metadata_version'),
                     last_successful_observation=self.last_successful_observation,
                     last_connection_attempt=self.last_connection_attempt,
                     unavailable_reason=reason or info.get('reason'))

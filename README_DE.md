@@ -1,3 +1,9 @@
+# Tamers Desk Beta v1.1.2
+
+Der Windows-x64-Build enthält die Python-Laufzeit. ZIP entpacken und `TamersDesk.exe` aus seinem Ordner starten. Die vorhandenen Einstellungen und Daten in `%LOCALAPPDATA%\TamersDesk` werden weiterverwendet. PranexWorld und seine Ressourcen werden aus der eingerichteten lokalen Installation gelesen.
+
+Der aktuelle Stand umfasst das exakt zugeordnete 0.2.7-Reader-Profil, die lokale Player.log-Auswertung und die statische Deckbox. Der Umfang der überprüften Funktionen und die offenen Punkte stehen in den [Beta-Hinweisen](BETA_NOTES.md). Die älteren Release-Notizen folgen unten.
+
 # Tamers Desk Beta v1.0.4 – Activity Intelligence & Battle Statistics
 
 - Automatische, lesende Aufzeichnung von stabilen Kampf-Kandidaten, unabhängig vom geöffneten Fenster. Battle Reader muss aktiviert sein.

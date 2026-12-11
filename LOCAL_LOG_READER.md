@@ -1,0 +1,76 @@
+# Local Log Reader – development history and integration
+
+The original preview was based on Tamers Desk Beta v1.0.5.5 and does not change the application version or native Reader compatibility policy. It implemented a reusable local event parser and a standalone file monitor. The original preview was not yet wired to Asuka; see the v1.0.5.6 section below.
+
+## Run on Windows
+
+From the application checkout in PowerShell:
+
+```powershell
+python -m devtools.follow_game_log
+```
+
+The default file is the current user's `AppData\LocalLow\PranexWorld\PranexWorld DW3 Online\Player.log`. Override with `--path 'C:\path\Player.log'`. Stop with Ctrl+C. Begin while the game is open, then change map, fight, and change map again. The monitor begins at EOF, so existing events are not replayed as current observations. For an explicit historical replay use `--replay --path 'C:\path\Player-prev.log'`.
+
+Only structured, allowlisted observations are printed as JSON Lines; no raw lines, account names, token references, URLs, other-player events, network access or writes to game files. Character names from login records are not retained. The output includes personal team information and should not be published without consent.
+
+## Semantics
+
+- Map requests invalidate the previous map and position; an arrival record supplies the last reported map, not an independently verified continuous position. A contradictory arrival is rejected. Coordinates are event-dependent; saved/arrival coordinates are not continuous tracking.
+- Field and post-battle team records provide displayed names, slot order, level, EXP, HP, MP and Bits. Species IDs remain unknown. Team fields are last-reported, not continuously sampled.
+- Own exact battle-state records, initial enemy records, explicit result and credited completion records are recognized. Remote player events are ignored. Initial enemy HP/MP are not live damage updates. No damage attribution, automatic activity history or inferred rewards from Bits alone.
+- New session markers, shutdown, detected file replacement or truncation invalidate the previous state. No polling heartbeat refreshes an observation. Historical replay timestamps are unknown. Event-stream timestamps are ingestion times, not independently established game-event timestamps. Process identity, inactivity, file buffering and same-file rapid truncate/regrow are not fully validated; consumers must not interpret a retained snapshot as current merely because polling continues.
+- The log's version header is recorded if encountered; when attaching at EOF, version remains unknown until a new header is seen. The provider does not approve any native build.
+
+## Evidence and validation
+
+The supplied 0.2.7 log contains an initial map and team snapshot. The user subsequently observed immediate delivery of two map transitions, a local battle, enemy entry, explicit victory and credited closure, and updated team/Bits records while playing 0.2.7. The supplied 0.2.6 historical log also contains 18 map arrivals, 9 own combat-state starts and 8 credited closure records recognized by the parser. Original logs and personal data are excluded from this package.
+
+The preview recognizes only the evidenced record patterns. Structured battle JSON (HP changes, actions, EXP and reward details), progress files, techniques, inventory, cards and quest state are deferred. Tests cover synthetic parser cases and a local append/truncation smoke test. Windows live monitor and Asuka UI integration remain open.
+
+## Beta v1.0.5.6 – Desk integration
+
+The Asuka Desk automatically follows the current user's local Player.log when automatic connection is enabled, the configured game client is detected with PID/creation identity, and the exact installed 0.2.7 native profile has been identified but is unsupported. It does not activate on unknown builds, demo, offline or disabled automatic connection. The native Reader and all native capabilities remain unchanged. The log is a local event source, not a verified native connection or a documented server interface; process identity gates its display but does not independently authenticate the log producer or player identity.
+
+The initial scan is bounded to the last 4 MiB. A separate historical snapshot may populate last recorded map, team and Bits, explicitly marked `LOG HISTORY`; no historical battle is activated or imported. After new recognized events, `LOG EVENTS` shows only new event-derived observations. After a combat with no known initial map, an explicit post-battle team snapshot and a subsequent own save record can establish reported team/Bits and last saved map/position. A file replacement, truncation or changed read anchor resets the follower; a newly attached file's prior records remain historical. The anchor check cannot prove detection of every possible same-file rewrite. New login, title or shutdown markers reset session evidence. Disconnect/identity changes and disabling auto-connect remove the log projection. New data is not re-timestamped during idle polling.
+
+World Map, Team Zone/member details, Inventory Bits and Tech-Scanner now consume the separate log projection. Position is a last reported event location, not continuous tracking; a gold marker is used where map geometry confirms bounds. Enemy HP/MP are initial reports only. A single initial opponent may be shown; several initial slots do not prove which opponent is active. The scanner suppresses an active report after 120 seconds without another recognized battle event. The battle-end report clears the opponent. Team species IDs, enemy level and other absent attributes stay unknown; sprite matching is deferred rather than guessing identity. Inventory item ownership, cards, quests and automatic Activity Intelligence are not enabled by this source. No game files are written; no raw client logs are exported. No historical battles are added to activity or encounter history.
+
+The CLI prints a separately labeled `historical_bootstrap` object before following new records. Run `python -m devtools.follow_game_log` or launch the usual Asuka Desk with `python main.py`. Windows field validation of the integrated UI, log rotation and restart remains required. The user-confirmed standalone Windows trace on 0.2.7 had 40 JSON updates, five own battle starts and credited wins, and three arrivals, including an independently logged restored team and Bits updates. The previous Preview's EOF-only startup is replaced by this historical bootstrap.
+
+## Beta v1.0.5.7 – Structured battle observations and local sprites
+
+The user supplied 0.2.7 structured `entra`, `inicio`, `turno`, `espera_comando`, `accion`, `golpe`, `cura`, `ko`, and `fin` events, along with initial player/enemy rows and reported rewards. The parser accepts an allowlist of these formats only within an explicitly reported own fight. `cambio` and new identity reports are supported based on the historical 0.2.6 evidence and synthetic fixtures; actual 0.2.7 multi-enemy and form-change validation remains open. Absolute HP and MP are updated only where explicitly reported. MP costs and healing deltas are not treated as absolute resources. A changed identity invalidates old model and resource values. Damage is a reported side total, not effective HP loss, individual attribution, or personal raid contribution. The active enemy is selected by an explicit slot report, or a single unambiguous initial opponent. No opponent is displayed after end, disconnect, or stale expiry.
+
+Team base names are matched only against a unique partner/form entry in the current catalog. Species IDs resolved this way are labeled as catalog candidates, not runtime-confirmed identities. Field sprites use the existing installation-only species index. Enemy art requires an exact reported model match to a unique local catalog mapping or atlas alias. No external portrait, demo asset, borrowed base model, or ambiguous name fallback is used. Actual sprite availability in the Windows installation is unverified. Battle-form reports are displayed separately by slot; they do not replace the field team species.
+
+The Activity Calendar's **Log battles** button shows a snapshot of up to 100 completed own log battles observed since attaching to the current session, not a persistent activity journal. An explicit bridge outcome and field return are required. Credited result totals require an explicit credit report and a consistent structured result; reported EXP is not necessarily all net team EXP. Historical bootstrap is never imported as newly earned rewards. Records reset on session reset or reattachment. Battle type, personal raid statistics, cooldowns, inventory ownership, card collection and quest state remain unverified. The native Reader remains disabled on 0.2.7.
+
+Windows test: launch Tamers Desk with the game running; check the three team sprites, then fight an opponent whose HP changes without immediately being defeated. Check Tech-Scanner HP and species, try a multi-enemy battle, and open Activity Calendar > Log battles after credit/field return. Export diagnostics. No need to upload raw logs.
+
+
+## Beta v1.0.5.8 – Team continuity and calendar candidates
+
+The user's v1.0.5.7 Windows diagnostic export reported three resolved local field sprites (two PranexWorld HD, one original HD), six completed and credited log battles, 907 reported credited Bits and 259 reported EXP. The user observed disappearing team sprites on map changes and fought a calendar-listed opponent. The aggregate export did not identify that activity or contain the original fight-context lines. The prior version cleared the roster on both transition request and arrival; this explains a transient empty Team Zone.
+
+Retain the last reported roster through normal transitions, with `team_status=awaiting_report` and unchanged team observation time. A historical startup roster may remain visible as historical until new team evidence arrives. The map and position are still cleared during transitions. A contradictory arrival, malformed team report, log reset, character change or game disconnect clears the applicable roster. Team details explicitly label retained reports. No data crosses the existing process/profile/session gates.
+
+Completed own log battles now retain final observed enemy identities and, when reported, a sanitized `lider`/`jefe` bridge context with group and static slug. These exact context patterns are evidenced in the supplied historical 0.2.6 log; they have not yet been verified for calendar fights in 0.2.7. Explicit leader group+stage or NPC boss ID+stage matches are shown separately from name/stage-only catalog candidates. An explicit unmatched/conflicting context does not fall back to another category. No raid is inferred from an NPC boss or a shared name alone. No server eligibility, personal raid damage, activity-specific reward or cooldown is inferred.
+
+Activity Calendar shows session completion and candidate counts and the last battle's candidate names; Log battles displays per-record candidates. Diagnostics include up to ten recent activity context/candidate summaries, not raw logs or authentication identifiers. Data is still session-only and not written to persistent Activity Intelligence. No historical battles are imported.
+
+Windows test: verify that all available team sprites remain visible during multiple normal map transitions and that a fresh team report updates stats. Fight a known calendar activity, return to the field, then open Activity Calendar > Log battles and export diagnostics. A one-hit win is sufficient for activity validation. Nonlethal and multiple-opponent cases remain synthetic until feasible in-game.
+
+
+### Beta v1.0.5.9 – Raid Defeat Recovery
+
+The observed 0.2.7 Zanbamon raid had a group bridge header before the own combat marker, then an initial boss row and a structured raid formation. The final JSON and bridge result both reported `derrota_grupo`, while the generic field event reported `huida`. Preserve the explicit group defeat, not the generic field event. An ended fight can also finalize at a subsequent map boundary or new own fight. The formation stores only counts and a corroborated boss identity; opaque encounter IDs and player identities are discarded. Calendar matching requires a unique active Raid row with the same boss name and stage. Group slots do not establish ownership, and group damage or reward totals are not personal contribution. A result containing zero Bits and an empty reward list is not proof of reward ineligibility or receipt. Track the result and explicit credit independently. No persistent activity history or cooldown inference is enabled.
+
+## Beta v1.0.6.0 – field-wise continuity
+The bootstrap snapshot remains historical. Current events update only their fields; the first battle does not erase the last recorded map, team, position or Bits. `fields` provides independent status and observation time (`None` for history). Transition requests hide old map/position; team and Bits keep their last values and timestamps until a valid report, invalidation or session reset. A battle completed before a new map event can carry `stage_source=historical_context`, never a confirmed calendar match. The Windows process creation time (FILETIME) is compared to log modification time to reject a file older than the detected process. This is a conservative timestamp guard, not proof of file ownership. Monitor errors fail closed and retry. The monitor reports last change poll duration, not gameplay latency. No new personal data is logged.
+
+## Beta v1.0.6.1 – Optional event position reports
+The user’s 0.2.7 movement test reported no continuous movement records. It did report `campo antes` and `campo después` with two one-decimal coordinates separated by commas, followed by a rounded integer save. Accept only the observed four-number format (one decimal digit each); reject ambiguous formats. Bind the report to a known stable map or explicit historical map context. Do not refresh the map timestamp when only a position is reported. The historical 0.2.6 failed NPC interaction format is also supported, not yet validated in 0.2.7. Same-map manual save can establish an explicit map report after bootstrap. Transition, session and profile gates remain in force. Positions are last reported, not live movement. No native capability changes.
+
+## Beta v1.0.6.1 – Team, inventory events and battle values
+The observed 0.2.7 menu contract reports saved team order, successful equipment-slot assignments and item use. Match unique team names exactly and preserve the original resource observation time when only order changes. Last reported equipment slots are not a full equipment snapshot. Inventory quantities remain unknown; item-use reports do not establish current HP, stock, or ownership. Reports clear on session or conflicting roster changes. The battle parser retains the explicit wild-encounter zone level separately from individual level and applied stat modifiers separately from base values. Own battle resources remain separate from field team resources; group/raid slot ownership is not inferred. No dynamic card data source was observed. No native Reader permissions changed.

@@ -1,0 +1,9 @@
+Tamers Desk Beta v1.0.5.6 – Local Log Integration
+
+Cumulative source overlay against the supplied v1.0.5.5 source archive.
+Extract into E:\TamersDesk-Dev\TamersDesk and replace files.
+Preserves .git, local user settings and GameData; contains no original game logs or binaries.
+Run python main.py, with automatic connection enabled and PranexWorld 0.2.7 running.
+Native Reader remains unsupported. LOG HISTORY and LOG EVENTS identify separate evidence.
+See LOCAL_LOG_READER.md.
+Linux tests: 422 unit and 48 GUI passed. Windows integrated validation pending.

@@ -152,14 +152,15 @@ def collect(root, shell_input):
     if shell['status'] != 'available':
         errors.append(dict(check='powershell_discovery', error='enumeration_unavailable'))
 
-    build = assembly = metadata = None
+    build = assembly = metadata = metadata_version = None
     profile = reader_build.UNKNOWN
     if live.build_files(game):
         try:
             build, _, hashes = live.inspect_build(game)
             assembly = hashes.get('GameAssembly.dll')
             metadata = hashes.get('global-metadata.dat')
-            profile = reader_build.select(build, assembly, metadata)
+            metadata_version = hashes.get('metadata_version')
+            profile = reader_build.select(build, assembly, metadata, metadata_version)
         except (OSError, live.ReaderError) as error:
             errors.append(dict(check='build', error=type(error).__name__))
     compatibility = 'supported_profile' if profile.enabled else 'unsupported' if assembly else 'unestablished'
@@ -179,9 +180,10 @@ def collect(root, shell_input):
                 comparison=compare_visibility(native, shell),
                 launcher_comparison=compare_visibility(native, shell, launcher=True),
                 build=dict(fingerprint=build, assembly_sha256=assembly, metadata_sha256=metadata,
-                           profile=profile.name, compatibility=compatibility),
+                           metadata_version=metadata_version, profile=profile.name, compatibility=compatibility),
                 reader_availability=availability, reader_connection='not_tested',
-                reader_components=profile.report(), static_catalog=inspect_catalog(root, errors),
+                reader_components=profile.report(), reader_evidence=profile.evidence_report(),
+                static_catalog=inspect_catalog(root, errors),
                 errors=errors)
 
 

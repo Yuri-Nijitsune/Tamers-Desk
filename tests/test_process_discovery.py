@@ -79,9 +79,10 @@ class ProcessDiscoveryTests(unittest.TestCase):
         self.assertEqual(events[-1]['reason'],'stale_pid')
 
     def test_detected_unsupported_build_is_separate_from_reader_availability(self):
-        hashes={'GameAssembly.dll':reader_build.ASSEMBLY_027,'global-metadata.dat':reader_build.METADATA_027}
+        hashes={'GameAssembly.dll':reader_build.ASSEMBLY_027,'global-metadata.dat':reader_build.METADATA_027,'metadata_version':38}
         events=[]
-        with patch.object(live,'inspect_build',return_value=('observed',(),hashes)), \
+        build=reader_build.UNSUPPORTED_027.identity.build
+        with patch.object(live,'inspect_build',return_value=(build,(),hashes)), \
                 patch.object(process_discovery,'inspect_image',return_value=self.candidate()), \
                 patch.object(live,'WindowsMemory') as backend:
             live.LiveWorker(2,self.game,set(),None,events.append,backend=backend,expected_creation=105).run()
@@ -94,8 +95,8 @@ class ProcessDiscoveryTests(unittest.TestCase):
         self.assertTrue(diag['process_detected'])
         self.assertFalse(diag['connection_validated'])
         self.assertEqual(diag['reader_connection'],'unavailable')
-        self.assertEqual(diag['build_fingerprint'],'observed')
+        self.assertEqual(diag['build_fingerprint'],build)
         self.assertEqual(diag['build_compatibility'],'unsupported')
         self.assertEqual(diag['reader_components'],dict.fromkeys(reader_build.COMPONENTS,'untested'))
-        self.assertIn('0.2.7 reader unsupported', reader_progress(events[-1],process='detected',
+        self.assertIn('Game build unsupported', reader_progress(events[-1],process='detected',
                                                                  fresh=True,configured=True)['label'])

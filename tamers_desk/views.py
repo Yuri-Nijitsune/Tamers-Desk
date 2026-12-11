@@ -60,6 +60,12 @@ class View:
     def redraw(self): self.render()
     def switch(self,t): self.tab=t; self.sub='All'; self.selected=None; self.query.set(''); self.render()
     def mode_text(self):
+        if self.data.get('mode') in ('log','log_history') and (self.key in ('World Map','Team Zone','Inventory') or self.key.startswith('Team:')):
+            if self.key=='World Map' and self.data.get('local_log',{}).get('fields',{}).get('map',{}).get('status')=='historical':return 'LOG HISTORY · Last recorded map, not live'
+            if self.key=='Inventory' and self.data.get('local_log',{}).get('bits_status') in ('historical','awaiting_report'):return 'LOCAL LOG · Previous Bits report; awaiting update'
+            if (self.key=='Team Zone' or self.key.startswith('Team:')) and self.data.get('local_log',{}).get('team_status') in ('awaiting_report','historical'):
+                return 'LOCAL LOG · Previous team report; awaiting update'
+            return 'LOG HISTORY · Last recorded, not live' if self.data['mode']=='log_history' else 'LOCAL LOG · Last reported, not continuous'
         if self.data.get('integration')=='rc10_single_owner':
             if self.key=='Inventory' and self.data.get('inventory',{}).get('catalog_ready'):return 'EXPERIMENTAL LIVE INVENTORY' if self.data['inventory'].get('ownership_candidate') else 'INVENTORY · Ownership unknown'
             if self.key=='Inventory' and self.data.get('inventory',{}).get('bits') is not None:return 'EXPERIMENTAL BIT · Catalog pending'
@@ -68,17 +74,17 @@ class View:
             if self.key=='Activity Calendar' and self.data.get('activity_catalog_ready'):return 'LOCAL ACTIVITY CATALOG · Experimental personal tracker'
             if self.key in ('Rankings','News & Updates','Activity Calendar','Inventory','Deckbox'):return 'NOT CONNECTED · No live provider'
             if self.key=='Digipedia':return 'LOCAL CATALOG · Digi-API portraits'
-        return {'demo':'DEMO DATA · No game access','offline':'OFFLINE · No live data'}.get(self.data.get('mode'),'LIVE DATA')
+        return {'demo':'DEMO DATA · No game access','offline':'OFFLINE · No live data','log':'LOCAL LOG · Event reports','log_history':'LOG HISTORY · Not live'}.get(self.data.get('mode'),'LIVE DATA')
     def refresh(self):
         if self.key=='Activity Calendar' and hasattr(self,'activity_status_label') and self.activity_status_label.winfo_exists() and self.activity_rows_signature==self.rows('activities'):
             self.update_activity_status();return
         if self.key=='World Map' and getattr(self,'live_map_canvas',None) is not None and self.live_map_canvas.winfo_exists():
-            d=self.data.get('map',{});signature={k:v for k,v in d.items() if k!='position'}
+            d=self.data.get('map',{});signature={k:v for k,v in d.items() if k not in ('position','reported_position')}
             if signature==getattr(self,'live_map_signature',None):
                 self.mode_banner.configure(text=self.mode_text());self.draw_live_position();return
         if self.key=='Inventory' and hasattr(self,'bits_label') and self.bits_label.winfo_exists():
             inv=self.data.get('inventory',{}) or {}
-            if (inv.get('items'),inv.get('rules'),inv.get('catalog_ready'),inv.get('bag'),inv.get('ownership_candidate'))==self.inventory_static:
+            if (inv.get('items'),inv.get('rules'),inv.get('catalog_ready'),inv.get('bag'),inv.get('ownership_candidate'),inv.get('last_item_use'),inv.get('equipment_reports'))==self.inventory_static:
                 self.bits_label.configure(text=f"BITS   {inv['bits'] if inv.get('bits') is not None else '—'}")
                 self.mode_banner.configure(text=self.mode_text());return
         if self.key.startswith('Team:') and hasattr(self,'team_widgets') and self.team_widgets:
@@ -183,6 +189,7 @@ class View:
         self.activity_cancel_button=button(bar,'Cancel test',lambda:self.app.request('activity_cancel',{}));self.activity_cancel_button.pack(side='left')
         actions=frame(p);actions.pack(fill='x',pady=4)
         button(actions,'Battle history',self.activity_history_window).pack(side='left')
+        button(actions,'Log battles',self.log_battle_window).pack(side='left',padx=4)
         button(actions,'Export diagnostics',lambda:self.app.request('export_diagnostics',{'include_encounters':True,'include_system':True})).pack(side='right')
         self.activity_available_ids={r['id'] for r in rows if r.get('active')}
         if self.selected in byid and tree.exists(self.selected):tree.selection_set(self.selected)
@@ -201,8 +208,24 @@ class View:
         remain=cd.get('remaining_seconds',0) if cd else None
         cooldown='Unknown' if remain is None else ('Window elapsed (local estimate)' if remain<=0 else f'{remain//3600}h {(remain%3600)//60}m (local estimate)')
         candidates=', '.join(x['name']+' / '+x['type'] for x in cur.get('candidates',[])) or 'Unclassified'
-        if hasattr(self,'activity_auto_label'):
+        if hasattr(self,'activity_auto_label') and self.data.get('mode') in ('log','log_history'):
+            log=self.data.get('local_log',{});matches=log.get('last_activity_candidates',[])
+            names=', '.join(x['name']+' / '+x['type'] for x in matches) or 'Unclassified'
+            self.activity_auto_label.configure(text=f"Log session: {self.data.get('log_battle_statistics',{}).get('completed',0)} battles | Activity candidates: {log.get('activity_match_count',0)}\nLast battle: {names} | Cooldown: unknown")
+        elif hasattr(self,'activity_auto_label'):
             self.activity_auto_label.configure(text=f"Auto: {auto.get('error') or auto.get('status','Waiting')} | Recorded: {auto.get('total',0)}\\nCandidates: {candidates} | Cooldown: {cooldown}")
+    def log_battle_window(self):
+        w=tk.Toplevel(self.window);w.title('Tamers Desk – Log battle statistics');w.geometry('760x510')
+        p=frame(w);p.pack(fill='both',expand=True,padx=12,pady=10)
+        info(p,'Snapshot of up to 100 completed battles since attaching to the current log. Not persistent history. Reported damage is not personal raid damage.')
+        data=self.data.get('local_log',{});rows=data.get('completed_battles',[]);stats=self.data.get('log_battle_statistics',{})
+        info(p,f"Completed: {stats.get('completed',0)} | Wins: {stats.get('victories',0)} | Losses: {stats.get('defeats',0)} | Credited: {stats.get('credited',0)}")
+        info(p,f"Raids: {stats.get('raids',0)} | Raid losses: {stats.get('raid_defeats',0)} | Raid credit unknown: {stats.get('raid_credit_unknown',0)}")
+        info(p,f"Credited non-group result Bits: {stats.get('bits',0)} ({stats.get('bits_samples',0)} reports) | Reported EXP: {stats.get('exp',0)} ({stats.get('exp_samples',0)} reports)")
+        def select(k):replace_text(t,format_value(rows[int(k)]))
+        table(p,['Map','Outcome','Credit','Reported Bits','Hits','Activity candidate'],[(str(i),(r.get('stage') or '—',r.get('outcome'),r.get('reward_confirmation') or 'Unknown',(r.get('reported_result') or {}).get('bits'),r.get('hit_count'),', '.join(a['name'] for a in r.get('activity_candidates',[])) or '—')) for i,r in reversed(list(enumerate(rows)))],select,height=8)
+        t=detail(p,'Reported battle details','Select a completed log battle. No cooldown is inferred.')
+
     def activity_history_window(self):
         w=tk.Toplevel(self.window);w.title('Tamers Desk – Battle history');w.geometry('760x510')
         p=frame(w);p.pack(fill='both',expand=True,padx=12,pady=10)
@@ -338,10 +361,16 @@ class View:
     def _bool(self,attr,v):setattr(self,attr,v);self.render()
     def inventory(self,p):
         if not self.tab:self.tab='Items'
-        inv=self.data.get('inventory',{}) or {}; self.inventory_static=(inv.get('items'),inv.get('rules'),inv.get('catalog_ready'),inv.get('bag'),inv.get('ownership_candidate'));self.bits_label=label(p,f"BITS   {inv.get('bits') if inv.get('bits') is not None else '—'}",GOLD,16,True);self.bits_label.pack(anchor='w',pady=4)
+        inv=self.data.get('inventory',{}) or {}; self.inventory_static=(inv.get('items'),inv.get('rules'),inv.get('catalog_ready'),inv.get('bag'),inv.get('ownership_candidate'),inv.get('last_item_use'),inv.get('equipment_reports'));self.bits_label=label(p,f"BITS   {inv.get('bits') if inv.get('bits') is not None else '—'}",GOLD,16,True);self.bits_label.pack(anchor='w',pady=4)
         tabs(p,['Items','Equip','Special Items'],self.tab,self.switch)
         if self.tab!='Special Items': tabs(p,['All']+(['Consumables','Booster Packs'] if self.tab=='Items' else ['Weapons','Armor','Accessories']),self.sub,lambda x:self._sub(x))
         if inv.get('catalog_ready'):info(p,'Owned items only · Live quantities. Compare in game. Unmapped IDs are separate.' if inv.get('ownership_candidate') else 'Waiting for verified inventory quantities. No items are displayed until the live reader confirms ownership.')
+        if self.data.get('mode') in ('log','log_history'):
+            used=inv.get('last_item_use')
+            if used:
+                info(p,"Last reported use: "+used['item_name']+' → '+used['target']+' · '+('historical' if used['source']=='historical' else 'event report'))
+            if inv.get('equipment_reports'):
+                info(p,f"{len(inv['equipment_reports'])} reported equipment slots · see Team details. Stock unknown.")
         if inv.get('bag'):
             b=inv['bag'];info(p,f"Live bag candidate: {b['used'] if b['used'] is not None else '—'}/{b['capacity']} slots · {b['expansions']} expansions")
         rules=inv.get('rules',{});bag=rules.get('mochila',{});bank=rules.get('banco',{})
@@ -455,9 +484,9 @@ class View:
     def _track(self,k):
         l=self.state['tracked'];l.remove(k) if k in l else l.append(k);self.persist();self.app.notify('Quest tracking updated.')
     def live_world_map(self,p,d,r):
-        geo=r['geometry'];stage=r['id'];self.live_map_signature={k:v for k,v in d.items() if k!='position'}
+        geo=r['geometry'];stage=r['id'];self.live_map_signature={k:v for k,v in d.items() if k not in ('position','reported_position')}
         if getattr(self,'live_map_stage',None)!=stage:self.map_zoom=1.;self.pan=[0,0];self.live_map_stage=stage
-        heading(p,f"{r.get('name',stage)}  [{stage}]  ·  {'Last confirmed area' if d.get('stale') else 'Current area'}")
+        heading(p,f"{r.get('name',stage)}  [{stage}]  ·  {'Last reported area' if self.data.get('mode') in ('log','log_history') else 'Last confirmed area' if d.get('stale') else 'Current area'}")
         bar=frame(p);bar.pack(fill='x');button(bar,'−',lambda:self.live_zoom(.8)).pack(side='left');button(bar,'+',lambda:self.live_zoom(1.25)).pack(side='left');button(bar,'Reset',self.live_reset).pack(side='left');button(bar,'Locate',self.live_locate).pack(side='left')
         layerbar=frame(p);layerbar.pack(fill='x',pady=3)
         self.live_map_vars={}
@@ -523,8 +552,8 @@ class View:
         if not pos or pos.get('stage')!=self.live_map_stage:
             self.live_position_label.configure(text='Player position not validated');return
         ox,oz,sx,sz=t;x=ox+pos['x']*sx;z=oz+pos['z']*sz
-        c.create_oval(x-8,z-8,x+8,z+8,fill='',outline='#ffffff',width=2,tags='player_marker');c.create_oval(x-4,z-4,x+4,z+4,fill=MINT,outline='#101010',tags='player_marker')
-        self.live_position_label.configure(text=f"Player candidate · X {pos['x']:.1f} · Z {pos['z']:.1f}")
+        c.create_oval(x-8,z-8,x+8,z+8,fill='',outline='#ffffff',width=2,tags='player_marker');c.create_oval(x-4,z-4,x+4,z+4,fill=GOLD if self.data.get('mode') in ('log','log_history') else MINT,outline='#101010',tags='player_marker')
+        self.live_position_label.configure(text=f"{'Last reported position' if self.data.get('mode') in ('log','log_history') else 'Player candidate'} · X {pos['x']:.1f} · Z {pos['z']:.1f}")
 
     def world_map(self,p):
         d=self.data.get('map',{}) or {}; areas=[r for r in d.get('areas',[]) if r.get('visible') is True]; self.map_areas=areas
@@ -532,7 +561,9 @@ class View:
             if areas and areas[0].get('geometry'):
                 self.live_world_map(p,d,areas[0]);return
             self.live_map_canvas=None
-            info(p,'Last confirmed area · refreshing after battle.' if d.get('stale') else 'Official map and coordinates not connected. Only the current validated area is shown.')
+            info(p,'Last reported area from local log; coordinates are event-based.' if self.data.get('mode') in ('log','log_history') else 'Last confirmed area · refreshing after battle.' if d.get('stale') else 'Official map and coordinates not connected. Only the current validated area is shown.')
+            if self.data.get('mode') in ('log','log_history') and d.get('reported_position'):
+                pos=d['reported_position'];info(p,f"Last reported position · X {pos['x']} · Z {pos['z']}")
             for r in areas:
                 heading(p,r.get('name') or r['id']);info(p,'Locally observed encounters (method unknown)')
                 for e in r.get('encounters',[]):info(p,f"{e['name']} · Lv. {e['min_level']}–{e['max_level']}")
@@ -722,6 +753,15 @@ class View:
         label(p,heading_text,MINT if connected else GOLD,17,True).pack(pady=12)
         if reader.get('process_detected') and not connected:
             info(p,self.data.get('reader_progress',{}).get('label','Reader unavailable'))
+        if self.data.get('mode') in ('log','log_history'):
+            info(p,'Local log reports only. Native Reader remains unsupported; position and enemy HP update on reported events, not continuously.');info(p,format_value(self.data.get('local_log',{}).get('observed_at')))
+        health=reader.get('component_health',{})
+        if health:
+            info(p,'Reader components (observation availability, not native validation)')
+            unavailable=sum(v.get('status')=='unavailable' for v in health.values())
+            info(p,f'{len(health)} readers · {unavailable} unavailable · details in Developer Mode / Reader')
+            if reader.get('local_log_monitor'):
+                info(p,'Log monitor: '+str(reader['local_log_monitor'].get('status','unknown')))
         info(p,'Application: '+str(status.get('application','Unknown'))+'  |  Database: '+str(status.get('database','Unknown')))
         button(p,'Update Database',lambda:self.app.request('update_database',{})).pack(fill='x',pady=8)
         live_bridge=self.data.get('integration')=='rc10_single_owner'
@@ -789,7 +829,7 @@ class View:
             widget=self.team_zone_sprites.get(str(r['id']))
             if not widget or not widget.winfo_exists():continue
             im=None
-            if self.data.get('mode')=='live':
+            if self.data.get('mode') in ('live','log','log_history'):
                 if hasattr(backend,'team_animation'):im=backend.team_animation(r,'Idle',6,64,time.monotonic()-self.app.clock if self.state['animations'] else 0)
                 if im is None and hasattr(backend,'image'):im=backend.image('digimon',r.get('name'))
             if getattr(widget,'image',None) is not im:
@@ -817,13 +857,22 @@ class View:
             maximum=mx if isinstance(mx,(int,float)) and mx>0 else 1;value=val if isinstance(val,(int,float)) and mx else 0
             if float(bar.cget('maximum'))!=maximum or float(bar.cget('value'))!=value:bar.configure(maximum=maximum,value=value)
         txt=format_value(r.get('stats'))+'\n'+format_value(r.get('equipment'))
+        if r.get('equipment_reports'):
+            txt+='\nReported equipment slots (partial, not complete):'
+            for eq in r['equipment_reports']:
+                txt+=f"\nSlot {eq['slot']}: {eq.get('item_name') or 'Item ID '+str(eq['item_id'])} · {eq['source']}"
+        if r.get('species_source')=='unique_catalog_name_candidate':txt+='\nSpecies: '+str(r.get('species_id'))+' (catalog name candidate)'
+        if r.get('battle_form'):
+            form=r['battle_form'];txt+='\nBattle slot report: '+form['name']+' · species '+str(form.get('species') if form.get('species') is not None else 'Unknown')+'\nHP: '+str(form.get('hp'))+' / '+str(form.get('hp_max'))+' | MP: '+str(form.get('mp'))+' / '+str(form.get('mp_max'))
+            if form.get('stat_modifiers'):txt+='\nReported battle stat modifiers:\n'+format_value(form['stat_modifiers'])
+
         if txt!=w['last_stats']:replace_text(w['stats'],txt);w['last_stats']=txt
         w['button'].configure(state='normal' if name else 'disabled');self.update_team_sprite()
     def reset_team_animation(self):
         if self.team_widgets:self.team_widgets['clock']=time.monotonic();self.update_team_sprite()
     def update_team_sprite(self):
         w=self.team_widgets;r=next((r for r in self.rows('team') if self.key=='Team:'+str(r['id'])),{});backend=self.app.backend;im=None
-        if r and self.data.get('mode')=='live':
+        if r and self.data.get('mode') in ('live','log','log_history'):
             if hasattr(backend,'team_animation'):
                 im=backend.team_animation(r,w['action'].get(),DIRECTIONS.index(w['direction'].get()),84,time.monotonic()-w['clock'] if self.state['animations'] else 0)
             if im is None and hasattr(backend,'image'):im=backend.image('digimon',r.get('name'))

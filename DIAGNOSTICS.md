@@ -24,3 +24,6 @@ Use [the standalone runtime validator](RUNTIME_VALIDATION.md) for a normal-deskt
 Open diagnostics from Tamers Desk, select the categories needed for the issue, generate the preview and review the contents before exporting a local ZIP. Activity evidence is opt-in. Reports can include local identity, activity details and system context. Keep personal data and tester logs out of commits, release bundles and shared examples. Use synthetic fixtures for reproducible regressions.
 
 For a reader issue, record the app version, platform, game build where known, reader state and steps that reproduce it. To investigate a battle observation, use the manual field scenario in [README_DE.md](README_DE.md) and distinguish a candidate, a user-confirmed result and a user-confirmed reward. Keep interrupted records intact and explain the evidence gaps. Export is local and requires a separate user action to share.
+
+## Reader Core Stability (v1.0.6.0)
+The `reader.component_health` section contains one row per component with observation source, status, native compatibility status, reason and observation timestamp where available. `reader.local_log_monitor` reports following/waiting/error, recognized event count, duration of last changed poll and unexpected failure count. It does not expose raw log lines or exception messages. Poll duration is not end-to-end event latency.

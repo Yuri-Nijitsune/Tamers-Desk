@@ -1,0 +1,7 @@
+Tamers Desk Beta v1.0.6.1 – Live Team & Battle Reader Recovery
+Cumulative source update for v1.0.5.5 or subsequent updates.
+Close Tamers Desk, extract over E:\TamersDesk-Dev\TamersDesk, run Build_Windows_EXE.bat.
+New: saved team order, partial reported equipment slots, last reported item use, zone level and battle stat modifiers.
+Includes optional previously prepared event-position parsing; continuous position is not a requirement.
+Full inventory quantities, unreported equipment slots and personal decks remain unknown. Native reader unchanged.
+Linux validation: 486 unit tests and 48 GUI tests. Windows build and in-game validation pending.

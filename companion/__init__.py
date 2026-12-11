@@ -1,5 +1,5 @@
-VERSION = '1.0.5.4-beta'
-DISPLAY_VERSION = 'Beta v1.0.5.4'
+VERSION = '1.1.2-beta'
+DISPLAY_VERSION = 'Beta v1.1.2'
 APP_NAME = 'Tamers Desk'
 APP_SLUG = 'TamersDesk'
 FILE_PREFIX = 'Tamers_Desk'

@@ -1,0 +1,19 @@
+Tamers Desk Beta v1.0.5.7 - Battle Intelligence & Sprite Recovery
+
+Cumulative source overlay for Beta v1.0.5.5 or v1.0.5.6.
+Close Tamers Desk. Extract into the existing TamersDesk checkout, replacing files.
+Start with python main.py or build with Build_Windows_EXE.bat on Windows.
+No game files, personal data or Git metadata included.
+
+Windows test:
+1. Start the game and Tamers Desk. Change map and check Team Zone sprites.
+2. Open Tech-Scanner. Fight an enemy which survives a hit if possible.
+3. Check HP updates, opponent changes and clearance after battle.
+4. Open Activity Calendar > Log battles after credit and return to field.
+5. Export the diagnostic ZIP. No raw game logs required.
+
+Limits: last reported values only, not continuous tracking; sprite matches
+must be unambiguous. Session history is not persisted; no automatic cooldowns
+or personal raid attribution. Native 0.2.7 reader remains disabled.
+Linux automated validation: 435 unit and 48 GUI tests passed.
+Windows packaging and live UI/asset behavior of this update remain unverified.

@@ -34,9 +34,10 @@ class RuntimeValidatorTests(unittest.TestCase):
                           processes=[self.candidate, {'name': 'Unrelated.exe', 'pid': 51}])
         patches = (
             patch.object(validator.process_discovery, 'detect_game', side_effect=lambda *a, **k: self.discovery),
-            patch.object(validator.live, 'inspect_build', return_value=('fixture-build', (), {
+            patch.object(validator.live, 'inspect_build', return_value=(reader_build.UNSUPPORTED_027.identity.build, (), {
                 'GameAssembly.dll': reader_build.ASSEMBLY_027,
                 'global-metadata.dat': reader_build.METADATA_027,
+                'metadata_version': 39,
             })),
             patch.object(validator.live, 'WindowsMemory', side_effect=AssertionError('validator must not attach')),
             patch.object(validator, 'powershell_discovery', side_effect=lambda: self.shell),
@@ -45,13 +46,14 @@ class RuntimeValidatorTests(unittest.TestCase):
             item.start()
             self.addCleanup(item.stop)
 
-    def test_detected_static_compatible_but_reader_unsupported(self):
+    def test_detected_static_compatible_with_experimental_reader_profile(self):
         report = validator.collect(self.root, self.shell)
         self.assertEqual(report['comparison']['result'], 'client_identity_matches')
         self.assertEqual(report['static_catalog']['catalog_version'], 18)
-        self.assertEqual(report['reader_availability'], 'detected_build_unsupported')
+        self.assertEqual(report['reader_availability'], 'detected_reader_connection_not_tested')
         self.assertEqual(report['reader_connection'], 'not_tested')
-        self.assertEqual(report['reader_components'], dict.fromkeys(reader_build.COMPONENTS, 'untested'))
+        self.assertEqual(report['reader_components']['current_map'], 'experimental')
+        self.assertEqual(report['reader_components']['card_collection'], 'untested')
         self.assertNotIn('Unrelated.exe', json.dumps(report))
         self.assertEqual(report['native_discovery']['selected']['creation_filetime'], str(self.candidate['created']))
 
@@ -68,7 +70,7 @@ class RuntimeValidatorTests(unittest.TestCase):
         report = validator.collect(self.root, self.shell)
         self.assertEqual(report['comparison']['result'], 'client_visibility_or_identity_differs')
         self.assertEqual(report['comparison']['only_powershell_pids'], [50])
-        self.assertEqual(report['build']['compatibility'], 'unsupported')
+        self.assertEqual(report['build']['compatibility'], 'supported_profile')
         self.assertEqual(report['reader_availability'], 'no_verified_client')
 
     def test_enumeration_unavailable_is_distinct_from_empty_result(self):
@@ -103,7 +105,7 @@ class RuntimeValidatorTests(unittest.TestCase):
         with patch('sys.stdout', io.StringIO()):
             self.assertEqual(validator.main(args), 0)
         structured = out / validator.JSON_REPORT
-        self.assertIn('detected_build_unsupported', structured.read_text(encoding='utf-8'))
+        self.assertIn('detected_reader_connection_not_tested', structured.read_text(encoding='utf-8'))
         self.assertIn('Reader connection and live gameplay observations: not tested',
                       (out / validator.TEXT_REPORT).read_text(encoding='utf-8'))
         previous = structured.read_bytes()

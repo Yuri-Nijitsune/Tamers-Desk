@@ -1,0 +1,5 @@
+Tamers Desk Beta v1.0.5.9 – Raid Defeat Recovery
+
+Cumulative source update for v1.0.5.5 or later. Close Tamers Desk and extract into the existing source checkout, overwriting changed files. Run python main.py or Build_Windows_EXE.bat on Windows.
+
+Test: fight a calendar raid when convenient, then inspect Activity Calendar > Log battles. A group defeat must count as a loss independently of credit. Verify the raid candidate and export diagnostics. No need to repeat Zanbamon immediately: the supplied excerpt was replayed offline. Actual contribution, personal reward receipt and cooldown remain unverified. Session history is not persistent.

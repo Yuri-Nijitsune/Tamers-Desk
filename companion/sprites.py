@@ -238,7 +238,7 @@ class Sprites:
         elif max(w,h)*2<=size:
             factor=max(1,size//max(w,h));crop=crop.zoom(factor,factor)
         return crop
-    def image(self,root, fingerprint, kind, name, size, extra=''):
+    def image(self,root, fingerprint, kind, name, size, extra='', *, expected_model=None):
         identity=None;model=None
         def fail(reason):
             self.last_status=reason;self.reasons[reason]+=1
@@ -247,8 +247,22 @@ class Sprites:
         try:
             self.sync(root,fingerprint,extra)
             identity=(kind,name.strip().casefold())
+            entry=self.index.get(identity)
+            if expected_model is not None:
+                reported=asset_id(expected_model)
+                if not reported:return fail('reported_model_invalid')
+                if not entry or entry[1]!=reported:
+                    # No fuzzy name or model fallback. A unique exact atlas alias is independent evidence.
+                    model=reported;manifest=self.atlases.get(model)
+                    if not manifest:return fail('reported_model_mismatch')
+                    key=('reported_model',model,manifest,size)
+                    if key not in self.images:
+                        spec=atlas_spec(root,manifest)
+                        if not spec:return fail('reported_model_atlas_invalid')
+                        self.images[key]=self.render_image(*spec,size)
+                        while len(self.images)>96:self.images.popitem(last=False)
+                    self.images.move_to_end(key);self.last_status='loaded';return self.images[key]
             if identity not in self.index:return fail('identity_not_mapped')
-            entry=self.index[identity]
             if entry is None:return fail('identity_ambiguous')
             ref,model,folder,carita,delivery=entry;manual=self.manual.get(model)
             key=(entry,manual,size)

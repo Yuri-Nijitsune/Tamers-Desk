@@ -1,5 +1,12 @@
 # Development and testing
 
+## Beta v1.1.2 release validation
+
+- Windows x64, Python 3.14.5, PyInstaller 6.22.3 and Pillow 12.2.0. The dependency check reported no broken requirements.
+- The packaging run passed 486 unit tests and 48 GUI tests. Two additional local prototype tests passed separately. The syntax check compiled 152 Python files, including the local prototypes.
+- The initial integration run exposed stale unsupported-profile fixtures, a scan wrapper that assumed an optional region-query method, and GUI projection regressions for historical log context and stale map, team and inventory values. The final suites passed after targeted fixes. Unsupported card-collection capability is no longer advertised by the 0.2.7 native profile.
+- A read-only installation check counted 316 cards and 35 boosters, with 316 PNGs in each of the standard and HD card-art directories. It matched the exact 0.2.7 native profile. This run did not verify personal ownership, live quest progress or card-history ingestion.
+
 Windows x64 is the product platform. Use Linux for source development and compatible automated testing. The existing suites use standard-library `unittest`. Windows packaging has its own dependencies in [Build_Windows_EXE.bat](Build_Windows_EXE.bat) and runs on Windows.
 
 ## Cloud installation configuration
@@ -125,4 +132,47 @@ The complete Windows suites passed with **378 unit tests and 47 Tk GUI tests**. 
 
 A Windows smoke run of the direct Python entry point generated both reports against the installed 0.2.7 files. It selected catalog v18, classified the native build as unsupported and reported that neither enumerator could see a client from Codex's session 7 execution environment. The PowerShell wrapper parsed without errors. Codex's authorization manager blocked running the script file. Normal-desktop capture and real-client reconnect remain unverified. [Local instructions and expected reports](RUNTIME_VALIDATION.md)
 
+## Beta v1.0.5.5 validation
+
+The complete Windows suites passed with **385 unit tests and 47 GUI tests**. New fixtures cover exact multi-build selection, metadata mismatch, invalid profiles, disabled offline capabilities, profile isolation, ambiguous map transitions and independent team and position layouts. Existing fixtures still cover stale observations, historical reads, process restart and reconnect.
+
+A read-only check of the installed binaries identified the known 0.2.7 profile and metadata version 39 with zero live components enabled. The previously verified 5,213-file static import and v18 selection remain the baseline. This task did not repeat discovery or the static catalog audit. No live gameplay observations were made. [Compatibility matrix](READER_PROFILES.md)
+
 The subsequent user-run desktop capture confirmed native and PowerShell process discovery agreed in session 7. A new complete Windows suite run passed **378 unit tests and 47 GUI tests**. A separate static audit imported **5,213 JSON files**, selected v18 in both projections, and found no absent catalog table among the 35 referenced module keys. No live gameplay observations or reconnect tests were performed. [Reader assessment](READER.md#confirmed-desktop-discovery-and-027-recovery-gate) · [Catalog audit](GAME_DATA.md#catalog-v18-fallback-audit)
+
+### Offline declaration audit (post-v1.0.5.5 developer update)
+
+- Linux Python 3.13.5: 393 unit tests passed (including 8 new synthetic metadata audit tests).
+- Linux Xvfb: 47 GUI tests passed.
+- The supplied 0.2.7 archive was audited successfully and matched the existing build fingerprint.
+- No Windows runtime or packaging test was performed. No live component was enabled.
+
+## Local Log Reader preview (Beta v1.0.5.5 development)
+
+Added 16 focused unit tests for event parsing, transition invalidation, own/remote battle separation, explicit credit, snapshot isolation, session reset and historical timestamps. Full Linux unit and GUI regressions passed (409 and 47 respectively). A separate simulated file-monitor smoke test verified append, team update, truncation and recovery. No Windows execution or integrated Desk live test was performed for this update. See LOCAL_LOG_READER.md.
+
+### Beta v1.0.5.6 – Local log integration
+
+The supplied Windows standalone trace contained 40 JSON updates, five own battle starts and credited wins, and three reported map arrivals. This validates the standalone monitor on Windows, not the integrated application. The complete Linux suites (Python 3.13.5) passed: 422 unit tests (15.095 s) and 48 GUI tests using Xvfb (18.872 s), 470 total. New tests include bounded historical bootstrap, append and split records, same-file rewrite, session reset, wrong version, stale battle expiry, independent native profile gate and a GUI test verifying source labels, log map/team/Bits/opponent updates and disconnect clearing while native support remains disabled. No Windows executable was built or tested for this version.
+
+### Beta v1.0.5.7 – Battle Intelligence & Sprite Recovery
+
+Linux Python 3.13.5 full unit suite: 435 passed (16.180 s). Full Tk GUI suite under Xvfb: 48 passed (22.919 s). New unit regressions: 12 structured battle tests (including actual-contract synthetic data, invalid fields, active-slot selection, identity changes, result/credit separation, history suppression and unique catalog candidates), and one exact-model local sprite resolver test. The existing GUI integration test additionally verifies event-reported HP, explicit enemy species, source labels and credited result statistics. Historical replay of the supplied 0.2.6 log recognized nine completed fights, eight credited, with structured credited results totaling 1,767 Bits and 457 reported EXP (not the whole team's net EXP). The supplied earlier 0.2.7 file had no completed own battles; subsequent user-provided 0.2.7 battle excerpt confirms the supported structured event format. All personal logs excluded from the update. No live Windows execution, Windows packaging, or in-game sprite/HP validation of v1.0.5.7 has been performed. Session statistics are bounded and nonpersistent, not native Activity Intelligence.
+
+
+### Beta v1.0.5.8 – Team Continuity & Activity Matching
+
+Linux Python 3.13.5: 443 unit tests passed (15.579 s); 48 Tk GUI tests under Xvfb passed (20.934 s). Eight new unit regressions cover unchanged team timestamps through map transition, conflicting arrival clearing, historical team retention and character change, invalid team data, explicit leader matching, NPC/raid separation, name-only candidates and conflicting battle context. The existing GUI integration test checks that the projected team is retained during both map request and arrival, and still clears on disconnect. The test does not establish real Windows visual continuity. Native Reader gating is unchanged.
+
+The user's v1.0.5.7 diagnostic establishes local sprite availability and aggregated session statistics only, not a calendar activity identity. No Windows executable was built or run here. In-game nonlethal hits, multi-opponent encounters and the new calendar match still require field validation.
+
+
+### Beta v1.0.5.9 – Raid Defeat Recovery
+
+Linux Python 3.13.5: 452 unit tests passed (15.130 s); 48 Tk GUI tests under Xvfb passed (19.726 s). Nine new raid tests exercise group-before-terminal ordering, explicit group defeat despite the generic flee event, duplicate suppression, map and next-start boundaries, unique calendar match vs NPC boss, formation ambiguity, group slot isolation, and reward/credit separation. Replay of the supplied filtered 0.2.7 excerpt yielded seven complete fights (six wins and one Zanbamon raid defeat); the preceding partial fight was not fabricated. A synthetic matching catalog entry at 0x244 yielded Raid:zanbamon. The actual Windows catalog matching, contribution, reward receipt and cooldown have not been independently verified. No personal logs or original game assets are included. No persistent history migration or native reader changes.
+
+## Beta v1.0.6.0 – Reader Core Stability
+Linux Python 3.13.5: 466 unit tests passed (15.313 s) and 48 Tk GUI tests under Xvfb passed (20.569 s), 514 total. Fourteen new unit regressions cover mixed historical/event evidence, independent fields, timestamp continuity, conflicting arrivals, invalid team data, character/version resets, historical battle stage exclusion from calendar matching, ten-component status, disabled/stale battle, old-process log timestamp guard, team update without map event and monitor retry after injected failure. Extended existing GUI integration test checks historical map/Bits during the first new fight and independent component states. Native profile unchanged. No Windows execution, EXE build or in-game validation of this release.
+
+## Beta v1.0.6.1 – Live Team & Battle Reader Recovery
+Linux Python 3.13.5: 486 unit tests passed (15.250 s); 48 Tk GUI tests under Xvfb passed (19.185 s), 534 total. Includes nine event-position tests prepared before the priority change, eleven new menu/battle tests, and an extended GUI integration regression covering reorder, equipment report, item-use report, encounter level and stat modifier display. Replay of the supplied 0.2.7 filtered action trace, seeded with the preceding user-reported field team and map, accepted four order changes, four equipment assignments and one item-use report; enemy HP reached 106 then 0, zone level 40, applied defense modifier -49, last reported equipment slots 4=292 and 5=355, final Bits 27773. Replay is not a Windows or live test. No raw personal logs shipped. Native Reader gating, full inventory and card ownership remain unchanged.

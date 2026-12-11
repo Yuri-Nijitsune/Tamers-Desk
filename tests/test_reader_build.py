@@ -32,7 +32,7 @@ class ReaderBuildTests(unittest.TestCase):
         output=reader_build.filter_observations(dict(sample,reader_components=report))
         self.assertEqual(output['personal_data'],{'items': {'1': 2}})
         self.assertNotIn('flags',output['personal_report'])
-        blocked=reader_build.filter_observations(dict(sample,reader_components=reader_build.UNSUPPORTED_027.report()))
+        blocked=reader_build.filter_observations(dict(sample,reader_components=reader_build.UNKNOWN.report()))
         self.assertEqual(blocked['state'],'unavailable')
         for field in ('map_id','display_map_id',*cases.values()):
             self.assertNotIn(field,blocked)
@@ -63,18 +63,19 @@ class ReaderBuildTests(unittest.TestCase):
             with self.subTest(index=index):
                 self.assertFalse(reader_build.select(*changed).enabled)
 
-    def test_027_is_identified_without_opening_process_or_reusing_cache(self):
+    def test_wrong_027_metadata_format_refuses_process_and_cache(self):
         fingerprints = {'GameAssembly.dll': reader_build.ASSEMBLY_027,
-                        'global-metadata.dat': reader_build.METADATA_027}
+                        'global-metadata.dat': reader_build.METADATA_027, 'metadata_version':38}
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             profile = root / 'reader_class_slots.json'
             profile.write_text('old cached profile', encoding='utf-8')
             events = []
-            with patch.object(live, 'inspect_build', return_value=('current', (), fingerprints)), \
+            build=reader_build.UNSUPPORTED_027.identity.build
+            with patch.object(live, 'inspect_build', return_value=(build, (), fingerprints)), \
                     patch.object(live, 'WindowsMemory') as backend, \
                     patch.object(live, 'load_class_slots') as cache:
-                worker = live.LiveWorker(1, root, {'0x200'}, 'current', events.append,
+                worker = live.LiveWorker(1, root, {'0x200'}, build, events.append,
                                          backend=backend, profile_path=profile)
                 worker.run()
             backend.assert_not_called()
@@ -82,8 +83,8 @@ class ReaderBuildTests(unittest.TestCase):
             self.assertEqual(profile.read_text(encoding='utf-8'), 'old cached profile')
         sample = events[-1]
         self.assertEqual(sample['reason'], 'unsupported_assembly')
-        self.assertEqual(sample['build'], 'current')
-        self.assertEqual(sample['reader_build'], reader_build.UNSUPPORTED_027.name)
+        self.assertEqual(sample['build'], build)
+        self.assertEqual(sample['reader_build'], reader_build.UNKNOWN.name)
         self.assertEqual(sample['reader_components'], dict.fromkeys(reader_build.COMPONENTS, 'untested'))
         args = dict(process='detected', fresh=True, configured=True)
         self.assertIn('Static data remains available', reader_progress(sample, **args)['label'])

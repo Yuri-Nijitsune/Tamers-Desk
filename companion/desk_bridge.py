@@ -5,12 +5,15 @@ request/snapshot do not perform process, file, network or Tk operations.
 from copy import deepcopy
 from pathlib import Path
 import queue
+import sqlite3
 import threading
 import time
 import tkinter as tk
 
 from backend_example import DeskBridge
 from .app import App
+from . import log_projection, reader_health
+from .log_monitor import LogMonitor
 from .field_sprites import FieldSprites
 from .core import valid_nickname, valid_setup_paths, installation_identity, load_json
 from . import beta_features, observations, desk_knowledge, item_state, world_knowledge, activity, reader_build
@@ -112,6 +115,10 @@ def apply_personal(snap,sample,ext,current):
     if isinstance(flags,dict):
         for q in ext.get('quests_private',{}).values():
             evidence=q.get('flag_evidence',{});accepted=evidence.get('accepted_flag');claimed=evidence.get('claimed_flag')
+            # Exact mission prefix from catalog, checked against live flags.
+            prefix=evidence.get('flag_prefix')
+            if isinstance(prefix,str) and prefix:
+                accepted=accepted or prefix+'_aceptada';claimed=claimed or prefix+'_cobrada'
             done=bool(claimed and flags.get(claimed) is True)
             if not done and not (accepted and flags.get(accepted) is True):continue
             goals=[f for f in evidence.get('explicit_objective_flags',[]) if isinstance(f,str) and f]
@@ -223,6 +230,7 @@ class DeskBackend(DeskBridge):
         super().__init__();self.root=root;self.closed=False;self.job=None;self.message='';self.images={};self.catalog={};self.catalog_key=None;self.catalog_pending=None;self.results=queue.Queue();self.events=[];self.last_catalog_error=None;self.base_catalog=None;self.base_key=None;self.image_revision=0;self.portrait_revision=0;self.last_portrait_result=None;self.last_portrait_context=None;self.extended=None;self.extended_key=None;self.extended_error=None;self.art_cache={};self.art_context=None;self.card_art_status={};self.field_sprites=FieldSprites()
         self.window=tk.Toplevel(root);self.window.withdraw()
         self.app=ServiceApp(self.window,home,auto_connect)
+        self.log_monitor=None;self.log_session_key=None;self.log_health={};self.log_sprite_context=None;self.log_sprite_image=None
         self.activity_probe=activity.ActivityProbe(home)
         from .activity_intelligence import ActivityIntelligence
         self.activity_intelligence=ActivityIntelligence(home)
@@ -252,7 +260,7 @@ class DeskBackend(DeskBridge):
     def team_animation(self,member,action='Idle',direction=6,size=84,elapsed=0):
         a=self.app
         if self.closed or a.demo or not a.cfg['configured'] or not a.asset_fingerprint or (a.updating and not a.cached_start):return None
-        if self._cache.get('mode')!='live' or not any(r.get('id')==member.get('id') and r.get('species_id')==member.get('species_id') for r in self._cache.get('team',[])):return None
+        if self._cache.get('mode') not in ('live','log','log_history') or member.get('species_id') is None or not any(r.get('id')==member.get('id') and r.get('species_id')==member.get('species_id') for r in self._cache.get('team',[])):return None
         world=self.world_catalog()
         context=(a.cfg['data_dir'],a.asset_fingerprint,self.extended_key if world else None)
         self.field_sprites.reset(context,world)
@@ -414,7 +422,7 @@ class DeskBackend(DeskBridge):
                 'battle_state':s.get('battle',{}).get('state'),'battle_enabled':a.cfg['battle_enabled'],
                 'field_sprite_policy':'installation_only','field_sprite_results':{k:sum(v==k for v in self.field_sprites.results.values()) for k in ('pranex_hd','pranex_png','original_hd','original_png','unavailable')},'portrait_policy':'digipedia_only','external_links':len(a.sprites.external),
                 'external_images':len({r['file'] for r in a.sprites.external.values()}),
-                'live_image_count':len(self.images),'card_art_policy':'installation_png_only','card_art_results':{k:sum(v==k for v in self.card_art_status.values()) for k in ('hd','standard','unavailable')},'reader':s.get('reader',{}),'extended_catalog':s.get('extended_report',{}),'personal_reader':s.get('personal_reader',{}),'card_reader':s.get('card_reader',{})}
+                'live_image_count':len(self.images),'local_log_summary':{'status':s.get('reader',{}).get('local_log_status'),'team_species_candidates':sum(bool(p.get('species_id')) for p in s.get('team',[]) if s.get('mode') in ('log','log_history')),'enemy_report_kind':(s.get('battle',{}).get('enemy') or {}).get('log_kind'),'statistics':s.get('log_battle_statistics',{}),'team_status':s.get('local_log',{}).get('team_status'),'activity_match_count':s.get('local_log',{}).get('activity_match_count',0),'recent_activity_contexts':[{'stage':r.get('stage'),'context':r.get('activity_context'),'outcome':r.get('outcome'),'reward_confirmation':r.get('reward_confirmation'),'raid_boss':r.get('raid_boss'),'raid_formation':r.get('raid_formation'),'reported_result':r.get('reported_result'),'candidates':r.get('activity_candidates',[])} for r in s.get('local_log',{}).get('completed_battles',[])[-10:]]},'card_art_policy':'installation_png_only','card_art_results':{k:sum(v==k for v in self.card_art_status.values()) for k in ('hd','standard','unavailable')},'reader':s.get('reader',{}),'extended_catalog':s.get('extended_report',{}),'personal_reader':s.get('personal_reader',{}),'card_reader':s.get('card_reader',{})}
 
     def _catalog(self,key,base,extended=None):
         fingerprint,build,stage,lang,_,install,_=key
@@ -436,10 +444,49 @@ class DeskBackend(DeskBridge):
             self.results.put((key,result,None))
         except Exception as e:self.results.put((key,None,type(e).__name__))
 
+    def log_view(self):
+        key=log_projection.session_key(self.app)
+        if key!=self.log_session_key:
+            if self.log_monitor:self.log_monitor.close()
+            # Windows process creation is FILETIME (100 ns since 1601). Ignore
+            # a previous process's log until the current process has written it.
+            created=key[1] if key else None
+            min_mtime=created/10_000_000-11644473600 if type(created) is int and created>=116444736000000000 else None
+            self.log_monitor=LogMonitor(min_mtime=min_mtime) if key else None;self.log_session_key=key
+        self.log_health={}
+        if self.log_monitor:
+            data=self.log_monitor.snapshot()
+            self.log_health={'status':data.get('status'),'events':data.get('events',0),**data.get('monitor_health',{})}
+            if data.get('error_type'):self.log_health['error_type']=data['error_type']
+            return log_projection.project(data,battle_enabled=self.app.cfg['battle_enabled'])
+        return None
+
     def refresh(self):
         a=self.app;s=a.live_state
         snap=normalize(s,process=a.process,configured=a.cfg['configured'],demo=a.demo,fresh=0<=time.monotonic()-a.live_at<2.5,battle_enabled=a.cfg['battle_enabled'])
-        live_stage=snap['connection']['map_id'];stage=live_stage or (s.get('display_map_id') if a.process=='detected' and a.cfg['configured'] and not a.demo and 0<=time.monotonic()-a.live_at<2.5 and s.get('display_map_stale') is True else None);lang='pt-BR' if a.cfg['language']=='pt' else a.cfg['language']
+        live_stage=snap['connection']['map_id'];stage=live_stage or (s.get('display_map_id') if a.process=='detected' and a.cfg['configured'] and not a.demo and s.get('state') in ('recovering','validating') and 0<=time.monotonic()-a.live_at<2.5 and s.get('display_map_stale') is True else None);lang='pt-BR' if a.cfg['language']=='pt' else a.cfg['language']
+        log_view=self.log_view()
+        if log_view:
+            if not live_stage and log_view['stage'] and log_view['evidence']['fields']['map']['status']=='event_report':
+                stage=log_view['stage'];snap['connection'].update(area=stage,map_id=stage)
+            elif not stage and log_view['evidence']['fields']['map']['status']=='historical':
+                stage=log_view['stage']
+            if not snap['connection']['connected']:snap['mode']=log_view['mode']
+            if not snap['team'] and log_view['evidence']['team_status'] in ('reported','historical','awaiting_report'):snap['team']=log_view['team']
+            if snap['battle']['state']!='active' and log_view['battle']['state']=='active':snap['battle']=log_view['battle']
+            if snap['inventory']['bits'] is None and log_view['evidence']['bits_status'] in ('reported','historical'):
+                snap['inventory']['bits']=log_view['bits'];snap['inventory']['bits_status']=log_view['evidence']['bits_status']
+            snap['local_log']=log_view['evidence']
+            snap['inventory']['last_item_use']=log_view['evidence']['last_item_use']
+            snap['inventory']['equipment_reports']=log_view['evidence']['equipment_reports']
+            snap['log_battle_statistics']=log_projection.battle_statistics(log_view['evidence'].get('completed_battles',[]))
+        if not snap['team'] and a.process=='detected' and a.cfg['configured'] and not a.demo and s.get('state') in ('recovering','validating') and s.get('reason') not in ('ambiguous_objects','save_binding_changed','sample_expired') and a.last_team:
+            now_tick=time.monotonic()
+            if not getattr(self,'team_hold_started',None):self.team_hold_started=now_tick
+            if now_tick-self.team_hold_started<15:
+                held=normalize(dict(state='live_candidate',validation='campo_root_crosscheck',map_id='held',party_status='candidate',party=a.last_team),process='detected',fresh=True,configured=True)
+                snap['team']=[dict(t,log_team_status='stale',data_status='stale') for t in held['team']]
+        else:self.team_hold_started=None
         fingerprint=a.asset_fingerprint if a.cfg['configured'] and not a.demo and (not a.updating or a.cached_start) else None
         install=(a.cfg['game_dir'],a.cfg['data_dir']);base_key=(fingerprint,lang,install) if fingerprint else None
         key=(fingerprint,s.get('build') if stage else None,stage,lang,len(a.observation_seen),install, a.last_scan if not a.updating else None) if fingerprint else None
@@ -463,6 +510,9 @@ class DeskBackend(DeskBridge):
         else:
             snap['digimon']=self.base_catalog if base_key and self.base_key==base_key else []
             if stage:snap['map']={'placeholder':True,'current_id':stage,'areas':[dict(id=stage,name=stage,visible=True,encounters=[],connections=[])]}
+        if log_view:
+            snap['map']['report_status']=log_view['evidence']['fields']['map']['status']
+            if stage:snap['map']['reported_position']=log_view['position']
         # Static definitions survive map transitions, but only for the same validated installation/fingerprint.
         ext=self.extended if base_key and self.extended_key==base_key else None
         if ext:
@@ -486,7 +536,7 @@ class DeskBackend(DeskBridge):
                         snap['map']['areas'][0]['connections']=[{'id':i,'name':ext['map_names'].get(i,i)} for i in geo['connections']]
                         snap['map']['areas'][0]['unresolved_destinations']=geo.get('unresolved_destinations',[])
                         snap['map']['areas'][0]['regions']=geo.get('regions',[])
-                        pos=s.get('player_position') if live_stage and s.get('player_position_status')=='candidate' else None
+                        pos=log_view['position'] if log_view else s.get('player_position') if live_stage and s.get('player_position_status')=='candidate' else None
                         if isinstance(pos,dict) and pos.get('stage')==stage and type(pos.get('x')) in (int,float) and type(pos.get('z')) in (int,float) and 0<=pos['x']<geo['width'] and 0<=pos['z']<geo['height']:
                             snap['map']['position']=pos
                     # Preserve observed encounters independently of static map coverage.
@@ -495,6 +545,7 @@ class DeskBackend(DeskBridge):
                             # Only if this observed name has no catalog record; never merge by numeric ID.
                             if not any(world_knowledge.name_key(r['name'])==world_knowledge.name_key(observed['name']) for r in world['summaries']):
                                 snap['digimon']=snap['digimon']+[observed];break
+                if log_view:log_projection.enrich_team([t for t in snap['team'] if t.get('species_id') is None],world)
                 world_knowledge.enrich_battle(snap['battle'].get('enemy'),world,live_stage)
             elif ext.get('world_error'):snap['extended_report']['world_error']=ext['world_error']
             if stage:
@@ -502,10 +553,39 @@ class DeskBackend(DeskBridge):
                 area=ext['map_names'].get(stage,snap['connection']['area']);snap['connection']['area']=area
                 for r in snap['map']['areas']:
                     r['name']=area;r['field_reference']=ext['areas'].get(stage,{})
-        if stage and not live_stage:
+        if log_view:
+            item_names={}
+            for item in snap['inventory'].get('items',[]):
+                if item.get('source_id') is not None:item_names.setdefault(str(item['source_id']),[]).append(item.get('name'))
+            for member in snap['team']:
+                for row in member.get('equipment_reports',[]):
+                    names=item_names.get(str(row['item_id']),[])
+                    if len(names)==1 and names[0]:row['item_name']=names[0]
+            records=snap['local_log'].get('completed_battles',[])
+            for record in records:
+                record['activity_candidates']=log_projection.activity_candidates(record,snap['activities'])
+            snap['local_log']['activity_match_count']=sum(bool(r['activity_candidates']) for r in records)
+            if records:snap['local_log']['last_activity_candidates']=records[-1]['activity_candidates']
+        if stage and not live_stage and not log_view:
             snap['map']['stale']=True
             snap['connection']['area']=self.catalog.get('area') or (ext['map_names'].get(stage) if ext else None) or stage
         apply_personal(snap,s,ext,bool(live_stage))
+        # Preserve only previously validated inventory, scoped to this worker/save.
+        # Never turn a cached snapshot into a fresh quest or activity observation.
+        now_tick=time.monotonic()
+        identity=(a.live_generation,self.journal_scope(),base_key)
+        cached=getattr(self,'inventory_hold',None)
+        unsafe=(a.process!='detected' or not a.cfg['configured'] or a.demo or not ext or s.get('state') in ('idle','checking_build','disconnected','unavailable') or s.get('reason') in ('ambiguous_objects','save_binding_changed'))
+        if cached and (cached[0]!=identity or s.get('save_binding_revision') is None or cached[1]!=s.get('save_binding_revision')):unsafe=True
+        if unsafe:self.inventory_hold=None;cached=None
+        if not unsafe and live_stage and snap['inventory'].get('ownership_candidate'):
+            snap['inventory']['data_status']='candidate'
+            self.inventory_hold=(identity,s.get('save_binding_revision'),a.live_at,deepcopy(snap['inventory']))
+        elif not unsafe and cached and 0<=now_tick-cached[2]<15:
+            for k in ('items','unmapped_count','bag','bits'):
+                if k in cached[3] and (k!='bits' or snap['inventory'].get('bits') is None):snap['inventory'][k]=deepcopy(cached[3][k])
+            snap['inventory'].update(ownership_candidate=True,data_status='stale',ownership_verified=False)
+
         snap['cards'],snap['card_collection']=apply_collection(snap['cards'],s,current=bool(live_stage and ext))
         snap['card_reader']=s.get('card_probe',{}) if live_stage else {}
         snap['personal_reader']={**s.get('personal_probe',{}),'live_containers':s.get('personal_report',{})} if live_stage else {}
@@ -541,17 +621,45 @@ class DeskBackend(DeskBridge):
         snap['reader_progress']=reader_progress(s,process=a.process,configured=a.cfg['configured'],demo=a.demo,fresh=0<=time.monotonic()-a.live_at<2.5,battle_enabled=a.cfg['battle_enabled'],discovery=a.last_process)
         snap['reader']={k:s.get(k) for k in ('state','phase','reason','build','reader_build','reader_components','assembly_sha256','metadata_sha256','battle_state','battle_reason','battle_discovery_source','battle_hint_to_candidate_seconds','recovery_scope','player_position_status') if s.get(k) is not None}
         snap['reader'].update(a.runtime_report())
+        if log_view and not live_stage:
+            snap['reader_progress']={'label':'Local log · last recorded' if log_view['mode']=='log_history' else 'Local log · event reports', 'percent':None,'busy':False}
+            snap['modules'].update({'Team Zone':'Local log · last reported','Live Battle':'Local log · enemy event reports' if a.cfg['battle_enabled'] else 'Disabled','World Map':'Local log · last reported position','Inventory':'Local log · Bits only'})
+            snap['reader']['local_log_status']='historical' if log_view['mode']=='log_history' else 'event_stream'
+
         snap['logs']=list(self.events[-20:]);snap['integration']='rc10_single_owner';snap['battle']['enabled']=a.cfg['battle_enabled']
+        snap['reader']['local_log_monitor']=dict(self.log_health)
+        snap['reader']['component_health']=reader_health.report(snap,s)
         # Only exact current slot/name image matches; no demo image fallback.
         old_images=self.images;self.images={}
-        for i,p in enumerate(snap['team']):
-            if i>=len(a.team_sprites):break
-            f=a.team_sprites[i];sprite_key=getattr(f,'sprite_key',None);img=getattr(f.image_label,'image',None)
-            if sprite_key and sprite_key[2:4]==('digimon',p['name']) and img:self.images['digimon',p['name']]=img
-        e=snap['battle']['enemy'];f=getattr(a,'enemy_sprite',None)
-        if e and f is not None:
-            sprite_key=getattr(f,'sprite_key',None);img=getattr(f.image_label,'image',None)
-            if sprite_key and sprite_key[2:4]==('enemy',e['name']) and img:self.images['enemy',e['name']]=img
+        if log_view:
+            # Local catalog candidate species and exact reported enemy model only.
+            # Never copy legacy widget images into log mode.
+            world=ext.get('world') if ext else None
+            context=(a.cfg['data_dir'],fingerprint,self.extended_key) if fingerprint and world else None
+            self.field_sprites.reset(context,world)
+            if context:
+                for p in snap['team']:
+                    if p.get('species_id') is not None:
+                        img=self.field_sprites.photo(p['species_id'],'Idle',6,64,0)
+                        if img:self.images['digimon',p['name']]=img
+            e=snap['battle']['enemy']
+            enemy_key=(base_key,e.get('name'),e.get('model')) if base_key and e and e.get('model') else None
+            if enemy_key!=self.log_sprite_context:
+                self.log_sprite_context=enemy_key;self.log_sprite_image=None
+                if enemy_key:
+                    try:self.log_sprite_image=a.sprites.image(a.cfg['data_dir'],fingerprint,'enemy',e['name'],112,a.cfg['sprite_dir'],expected_model=e['model'])
+                    except (OSError,ValueError,TypeError,sqlite3.Error):pass
+            if enemy_key and self.log_sprite_image:self.images['enemy',e['name']]=self.log_sprite_image
+        else:
+            self.log_sprite_context=None;self.log_sprite_image=None
+            for i,p in enumerate(snap['team']):
+                if i>=len(a.team_sprites):break
+                f=a.team_sprites[i];sprite_key=getattr(f,'sprite_key',None);img=getattr(f.image_label,'image',None)
+                if sprite_key and sprite_key[2:4]==('digimon',p['name']) and img:self.images['digimon',p['name']]=img
+            e=snap['battle']['enemy'];f=getattr(a,'enemy_sprite',None)
+            if e and f is not None:
+                sprite_key=getattr(f,'sprite_key',None);img=getattr(f.image_label,'image',None)
+                if sprite_key and sprite_key[2:4]==('enemy',e['name']) and img:self.images['enemy',e['name']]=img
         if old_images!=self.images:self.image_revision+=1
         snap['image_revision']=self.image_revision
         portrait_context=(base_key,tuple(sorted((k,r['file']) for k,r in a.sprites.external.items())))
@@ -616,6 +724,7 @@ class DeskBackend(DeskBridge):
         if action=='reload_battle':
             if not a.cfg['configured']:raise ValueError('Complete setup first.')
             self._battle(True)
+            if self.log_monitor:return 'Local log reader enabled; waiting for new battle events.'
             if not a.worker or not a.worker.thread.is_alive():return 'Battle reader enabled; waiting for game reader.'
             a.start_battle_probe();return 'Battle reload requested; waiting for reader result.'
         if action=='update_database':
@@ -653,4 +762,5 @@ class DeskBackend(DeskBridge):
         if hasattr(self,'activity_intelligence'):
             try:self.activity_intelligence._finish('interrupted','application closed')
             except OSError:pass # last durable intermediate record is recovered on next launch
+        if self.log_monitor:self.log_monitor.close();self.log_monitor=None
         self.images.clear();self.field_sprites.reset(None);self.app.close()
