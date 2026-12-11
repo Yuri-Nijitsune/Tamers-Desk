@@ -1,0 +1,134 @@
+{
+  "schema": 1,
+  "build_fingerprint": "124fb08a615564fe819ee91f6dd803ecc43a800e4886d3d0fd1633829365e395",
+  "files": {
+    "PranexWorld-DW3.exe": {
+      "sha256": "d3982dfb03c0e919447877f3b6fdbea5afa940586b59788f40b3100bacdeeb9d",
+      "bytes": 667648
+    },
+    "GameAssembly.dll": {
+      "sha256": "6cf482ac75fb4decbeb183848b8004b259d060479a99fba96ddc0f8e190605f9",
+      "bytes": 67336704
+    },
+    "global-metadata.dat": {
+      "sha256": "c842a0ed11b3db938eee15d605d8bc2a643a518461307841e96db4b72d473f8e",
+      "bytes": 12511968
+    }
+  },
+  "metadata": {
+    "metadata_version": 39,
+    "section_count": 31,
+    "type_definition_count": 15800,
+    "field_definition_count": 71501,
+    "type_field_ownership_partition_verified": true,
+    "target_declarations": [
+      {
+        "namespace": "Dw3.Nucleo",
+        "name": "EstadoPartida",
+        "declaration_matches": 1,
+        "declaration": {
+          "namespace": "Dw3.Nucleo",
+          "name": "EstadoPartida",
+          "declared_field_count": 25,
+          "selected_fields_present": [
+            "Mapa",
+            "Equipo"
+          ],
+          "selected_fields_missing": []
+        }
+      },
+      {
+        "namespace": "",
+        "name": "PosicionMapa",
+        "declaration_matches": 1,
+        "declaration": {
+          "namespace": "",
+          "name": "PosicionMapa",
+          "declared_field_count": 4,
+          "selected_fields_present": [
+            "Id",
+            "X",
+            "Z",
+            "Dir"
+          ],
+          "selected_fields_missing": []
+        }
+      },
+      {
+        "namespace": "Dw3.Campo",
+        "name": "CampoRaiz",
+        "declaration_matches": 1,
+        "declaration": {
+          "namespace": "Dw3.Campo",
+          "name": "CampoRaiz",
+          "declared_field_count": 178,
+          "selected_fields_present": [
+            "MapaId",
+            "<Partida>k__BackingField",
+            "<Mapa>k__BackingField",
+            "_mapa",
+            "_jugador"
+          ],
+          "selected_fields_missing": []
+        }
+      },
+      {
+        "namespace": "Dw3.Campo",
+        "name": "MapaCampo",
+        "declaration_matches": 1,
+        "declaration": {
+          "namespace": "Dw3.Campo",
+          "name": "MapaCampo",
+          "declared_field_count": 15,
+          "selected_fields_present": [
+            "Ancho",
+            "Alto"
+          ],
+          "selected_fields_missing": []
+        }
+      },
+      {
+        "namespace": "Dw3.Campo",
+        "name": "ActorCampo",
+        "declaration_matches": 1,
+        "declaration": {
+          "namespace": "Dw3.Campo",
+          "name": "ActorCampo",
+          "declared_field_count": 38,
+          "selected_fields_present": [
+            "Id",
+            "ActorId",
+            "X",
+            "Z",
+            "Dir"
+          ],
+          "selected_fields_missing": []
+        }
+      },
+      {
+        "namespace": "Dw3.Pelea",
+        "name": "DigimonPartida",
+        "declaration_matches": 1,
+        "declaration": {
+          "namespace": "Dw3.Pelea",
+          "name": "DigimonPartida",
+          "declared_field_count": 32,
+          "selected_fields_present": [
+            "Indice",
+            "Especie",
+            "Nombre",
+            "Nivel",
+            "Exp",
+            "Hp",
+            "HpMax",
+            "Mp",
+            "MpMax"
+          ],
+          "selected_fields_missing": []
+        }
+      }
+    ],
+    "scope": "offline declarations only; no field types, native offsets, active object links or live values verified",
+    "live_components_enabled": []
+  }
+}

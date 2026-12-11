@@ -30,7 +30,8 @@ def pointers(values,limit):
 class BattleCache:
     def __init__(self,home,build,pid):
         self.profile=Path(home)/'reader_profiles'/f'{build}.battle.json'
-        self.session=Path(home)/'reader_battle_session.json'
+        self.session=self.profile.with_name(f'{build}.battle-session.json')
+        self.legacy_session=Path(home)/'reader_battle_session.json'
         self.build=build;self.pid=pid;self.learned_key=None;self.windows=[];self.slots=set();self.saved_key=None;self.module=None;self.module_checked=False
     def profile_slots(self,mem):
         d=read_doc(self.profile);span=live.module_span(mem)
@@ -43,7 +44,10 @@ class BattleCache:
         if span:
             classes={k for off in self.profile_slots(mem) if class_ok(mem,k:=live.u64(mem,span[0]+off))}
         profile_hit=bool(classes);d=read_doc(self.session);token=live.process_token(mem)
-        if token is None or (d.get('schema'),d.get('build'),d.get('pid'),d.get('created'))!=(1,self.build,self.pid,token):
+        if token is None:return classes,set(),profile_hit,False
+        expected=(1,self.build,self.pid,token)
+        if not self.session.exists():d=read_doc(self.legacy_session)
+        if (d.get('schema'),d.get('build'),d.get('pid'),d.get('created'))!=expected:
             return classes,set(),profile_hit,False
         classes.update(k for k in pointers(d.get('classes'),MAX_CLASSES) if class_ok(mem,k))
         if len(classes)>MAX_CLASSES:return set(),set(),False,False

@@ -17,6 +17,96 @@ class DeskIntegrationGUI(unittest.TestCase):
         self.desk.close();self.tmp.cleanup()
     def publish(self,s):
         self.app.process='detected';self.app.apply_reader(s);self.backend.refresh();self.desk.poll(initial=True);self.root.update_idletasks()
+    def test_detected_unsupported_reader_keeps_offline_desk(self):
+        from companion.reader_build import UNSUPPORTED_027
+        self.publish(sample())
+        self.app.last_process={'state':'detected','pid':42,'name':'PranexWorld-DW3.exe',
+                               'path':str(Path(self.app.cfg['game_dir'])/'PranexWorld-DW3.exe'),'session_id':3}
+        self.publish(dict(state='unavailable',reason='unsupported_assembly',
+                          build='fixture-build',reader_build=UNSUPPORTED_027.name,reader_components=UNSUPPORTED_027.report(),
+                          display_map_id='0x200',display_map_stale=True,
+                          battle_enemy={'name':'Stale enemy'},player_position={'x':10}))
+        snapshot=self.desk.snapshot
+        self.assertTrue(snapshot['reader']['process_detected'])
+        self.assertFalse(snapshot['reader']['connection_validated'])
+        self.assertEqual(snapshot['reader']['process_discovery']['pid'],42)
+        self.assertEqual(snapshot['reader']['build_fingerprint'],'fixture-build')
+        self.assertEqual(snapshot['reader']['build_compatibility'],'unsupported')
+        self.assertEqual(snapshot['mode'],'offline')
+        self.assertIsNone(snapshot['map']['current_id'])
+        self.assertIsNone(snapshot['battle']['enemy'])
+        self.assertEqual(snapshot['team'],[])
+        canvas=self.desk.canvas
+        text=[canvas.itemcget(i,'text') for i in canvas.find_all() if canvas.type(i)=='text']
+        self.assertIn('GAME DETECTED',text)
+        self.assertTrue(any('Static data remains available' in t for t in text))
+        self.assertFalse(self.errors,self.errors)
+
+    def test_local_log_projection_does_not_enable_native_reader(self):
+        from companion.reader_build import PRANEXWORLD_027
+        from companion.log_reader import LogReader
+        from test_log_monitor import VERSION,ARRIVAL,FIELD,START,ENEMY,END,CREDIT,POST,NORMAL,SAVE
+        log=LogReader();baseline=LogReader(historical=True)
+        for line in (VERSION,ARRIVAL,FIELD):baseline.feed(line)
+        log.state['version']='0.2.7'
+        monitor=Mock();monitor.snapshot.return_value={'status':'following','events':0,'baseline':baseline.snapshot(),'current':log.snapshot()}
+        self.app.last_process={'state':'detected','pid':42,'created':123,'path':str(Path(self.app.cfg['game_dir'])/'PranexWorld-DW3.exe')}
+        native=dict(state='unavailable',reason='unsupported_assembly',build=PRANEXWORLD_027.identity.build,reader_build=PRANEXWORLD_027.name,reader_components=PRANEXWORLD_027.report())
+        with patch('companion.desk_bridge.LogMonitor',return_value=monitor):
+            self.publish(native);snap=self.desk.snapshot
+            self.assertEqual(snap['mode'],'log_history');self.assertEqual(snap['team'][0]['name'],'Testmon');self.assertFalse(snap['reader']['connection_validated']);self.assertIsNone(snap['battle']['enemy'])
+            log.feed(START);monitor.snapshot.return_value={'status':'following','events':1,'baseline':baseline.snapshot(),'current':log.snapshot()}
+            self.backend.refresh();self.desk.poll(initial=True);snap=self.desk.snapshot
+            self.assertEqual(snap['map']['current_id'],'0x201');self.assertEqual(snap['map']['report_status'],'historical');self.assertEqual(snap['inventory']['bits_status'],'historical')
+            self.assertEqual(snap['reader']['component_health']['current_map']['status'],'historical');self.assertEqual(snap['reader']['component_health']['battle_detection']['status'],'active_reported')
+            self.assertEqual(snap['reader']['component_health']['card_collection']['status'],'unavailable')
+            for line in (ARRIVAL,FIELD,START,ENEMY):log.feed(line)
+            monitor.snapshot.return_value={'status':'following','events':4,'baseline':baseline.snapshot(),'current':log.snapshot()}
+            self.backend.refresh();self.desk.poll(initial=True);self.root.update_idletasks();snap=self.desk.snapshot
+            self.assertEqual(snap['mode'],'log');self.assertEqual(snap['map']['current_id'],'0x201');self.assertEqual(snap['inventory']['bits'],100);self.assertEqual(snap['battle']['enemy']['model'],'MODEL');self.assertFalse(snap['reader']['connection_validated'])
+            scanner=self.desk.open('Live Battle');self.root.update();labels=[scanner.c.itemcget(i,'text') for i in scanner.c.find_all() if scanner.c.type(i)=='text'];self.assertIn('LOG BATTLE',labels);self.assertIn('LOG · initial HP/MP, not live',labels)
+            log.feed('[pelea] 73 {"lado":1,"slot":0,"especie":457,"nombre":"Testmon","tipo":"entra"}')
+            log.feed('[pelea] 171 {"lado":1,"slot":0,"danio":3516,"hp":12,"tipo":"golpe"}')
+            log.feed('[pelea] salvajes a la zona (NZ): nivel 40, premios 286 EXP / 851 bits')
+            log.feed('[pelea] 172 {"lado":1,"slot":0,"stat":"def","mod":-49,"aplicado":true,"tipo":"stat"}')
+            monitor.snapshot.return_value={'status':'following','events':6,'baseline':baseline.snapshot(),'current':log.snapshot()}
+            self.backend.refresh();self.desk.poll(initial=True);self.root.update_idletasks();snap=self.desk.snapshot
+            self.assertEqual(snap['battle']['enemy']['species_id'],'457');self.assertEqual(snap['battle']['enemy']['hp'],12)
+            labels=[scanner.c.itemcget(i,'text') for i in scanner.c.find_all() if scanner.c.type(i)=='text'];self.assertIn('LOG · event HP, not continuous',labels);self.assertIn('Zone Lv.40',labels);self.assertIn('STAT MODIFIERS · REPORTED',labels)
+            log.feed('[pelea] 596 {"resultado":"victoria","bits":70,"exp":[{"slot":0,"exp":3}],"tipo":"fin"}')
+            for line in (END,CREDIT,POST,NORMAL,SAVE):log.feed(line)
+            monitor.snapshot.return_value={'status':'following','events':9,'baseline':baseline.snapshot(),'current':log.snapshot()}
+            self.backend.refresh();self.desk.poll(initial=True);self.assertEqual(self.desk.snapshot['inventory']['bits'],186);self.assertEqual(self.desk.snapshot['log_battle_statistics']['bits'],70);self.assertEqual(self.desk.snapshot['log_battle_statistics']['completed'],1);self.assertIsNone(self.desk.snapshot['battle']['enemy']);self.assertFalse(self.desk.snapshot['activity_ready'])
+            log.feed('[campo] equipo cambiado en el menú (Othermon, Testmon): se guarda')
+            log.feed('[menu] equipo Testmon hueco 4: poner 292 → OK')
+            log.feed('[menu] usar (online) ExampleItem sobre Testmon: efecto (500 HP geheilt.)')
+            monitor.snapshot.return_value={'status':'following','events':12,'baseline':baseline.snapshot(),'current':log.snapshot()}
+            self.backend.refresh();self.desk.poll(initial=True);self.root.update_idletasks()
+            snap=self.desk.snapshot;self.assertEqual([r['name'] for r in snap['team']],['Othermon','Testmon']);self.assertEqual(snap['team'][1]['equipment_reports'][0]['item_id'],292)
+            self.assertEqual(snap['inventory']['last_item_use']['item_name'],'ExampleItem');self.assertFalse(snap['inventory'].get('ownership_candidate',False))
+            self.desk.open('Team:party:1');self.root.update_idletasks();team_view=self.desk.views['Team:party:1']
+            self.assertIn('Slot 4: Item ID 292',team_view.team_widgets['stats'].get('1.0','end'))
+            log.feed('[campo] cambio de mapa pedido: 0x201 → 0x200 (20,30) dir 4')
+            monitor.snapshot.return_value={'status':'following','events':10,'baseline':baseline.snapshot(),'current':log.snapshot()}
+            self.backend.refresh();self.desk.poll(initial=True);self.assertEqual(len(self.desk.snapshot['team']),2);self.assertEqual(self.desk.snapshot['local_log']['team_status'],'awaiting_report');self.assertIsNone(self.desk.snapshot['map']['current_id'])
+            log.feed(ARRIVAL.replace('0x201','0x200'));monitor.snapshot.return_value={'status':'following','events':11,'baseline':baseline.snapshot(),'current':log.snapshot()}
+            self.backend.refresh();self.desk.poll(initial=True);self.assertEqual(len(self.desk.snapshot['team']),2)
+            self.app.process='waiting';self.backend.refresh();self.desk.poll(initial=True);self.assertEqual(self.desk.snapshot['mode'],'offline');self.assertEqual(self.desk.snapshot['team'],[]);monitor.close.assert_called_once()
+        self.assertFalse(self.errors,self.errors)
+
+    def test_scanner_clears_when_only_its_compatibility_changes(self):
+        from companion.reader_build import HISTORICAL
+        live_sample=sample(reader_components=HISTORICAL.report())
+        self.publish(live_sample)
+        scanner=self.desk.open('Live Battle')
+        self.root.update()
+        def labels():
+            return [scanner.c.itemcget(i,'text') for i in scanner.c.find_all() if scanner.c.type(i)=='text']
+        self.assertIn('ACTIVE',labels())
+        self.publish(dict(live_sample,reader_components=HISTORICAL.report()|{'tech_scanner':'untested'}))
+        self.assertEqual(self.desk.snapshot['battle']['state'],'active')
+        self.assertIn('OFFLINE',labels())
+        self.assertNotIn('ACTIVE',labels())
     def test_activity_calendar_catalog_and_status(self):
         snap=self.backend.snapshot();snap.update(activity_catalog_ready=True,activity_ready=True,activities=[{'id':'Leader:3:0x200','name':'Leader','type':'Leader','stage':'0x200','reset':'24 h','active':True}],activity_test={'status':'idle','message':'Ready','events':0})
         self.backend.publish(snap);self.desk.poll(initial=True)

@@ -1,3 +1,22 @@
+# Tamers Desk Beta v1.1.2
+
+## Aktueller Funktionsstand
+
+- PranexWorld 0.2.7 wird über exakte Build-Fingerprints zugeordnet. Historische Reader-Profile bleiben erhalten. Game State Reader, Live Team Tracker, Kartenposition, Inventar sowie Battle Detection und Tech-Scanner liefern Kandidaten unter den jeweiligen Struktur- und Stabilitätsprüfungen. Nicht jedes Feld ist im Live-Betrieb bestätigt.
+- Die lokale Player.log-Integration wertet gemeldete Karten-, Positions-, Team- und Kampfereignisse aus. Positionsmeldungen sind ereignisbasiert. Startkontext und veraltete Beobachtungen werden getrennt behandelt. Unbestätigte Werte bleiben unbekannt.
+- Die statische Deckbox nutzt 316 Karten und 35 Booster aus dem lokalen Spielkatalog. Kartenbilder werden direkt aus der eingerichteten Spielinstallation geladen. Es werden keine Kartenbilder aus der Spielinstallation mitgeliefert.
+
+## Offene Einschränkungen
+
+- Der Deckbox-Activity-Prototyp erkennt gemeldete Kartenkäufe und Boosteröffnungen und berücksichtigt das Limit von neun Exemplaren pro Karten-ID. Der Ingest ist im vorliegenden Anwendungsstart nicht eingebunden. `card_activity.sqlite3` fehlt am erwarteten Speicherort, und die Initialisierung der Kartenhistorie ist unbestätigt.
+- Persönlicher Kartenbestand und gespeicherte Decks sind unter 0.2.7 nicht vollständig auslesbar. Das Limit von neun ist keine Bestätigung der eigenen Kartenanzahl.
+- Der Quest-Intelligence-Prototyp bleibt als Quellcode erhalten. Die bestehende Quest-Ansicht unterscheidet statische Definitionen und beobachtete Kandidaten. Questfortschritte wurden im Live-Betrieb noch nicht vollständig bestätigt.
+- Die Reader-Initialisierung kann unterschiedlich lange dauern. Die vorhandenen Änderungen begrenzen Scans und veröffentlichen kleine bestätigte Stichproben vor aufwendigeren Kampfsuchen. Eine gleichbleibende Startzeit ist nicht verifiziert.
+
+## Installation
+
+Das Windows-x64-ZIP vollständig entpacken und `TamersDesk.exe` aus dem entpackten Ordner starten. Eine separate Python-Installation ist nicht erforderlich. Einstellungen, Aktivitätsverlauf und Datenbanken bleiben im vorhandenen Benutzerverzeichnis.
+
 # Tamers Desk Beta v1.0.4 – Activity Intelligence & Battle Statistics
 
 - Automatische, lesende Aufzeichnung von stabilen Kampf-Kandidaten, unabhängig vom geöffneten Fenster. Battle Reader muss aktiviert sein.

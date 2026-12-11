@@ -1,14 +1,11 @@
 """Standalone local data layer. Never writes to the game installation."""
-import csv
 import hashlib
-import io
 import json
 import locale
 import os
 import platform
 import re
 import sqlite3
-import subprocess
 import tempfile
 import threading
 import time
@@ -20,6 +17,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from . import VERSION, APP_NAME, FILE_PREFIX
 from . import catalog_source, native, observations
+from .process_discovery import detect_game
 
 
 def now():
@@ -130,17 +128,6 @@ def file_inventory(game, extra=None):
                 if p.suffix.lower()!='.json' or name.casefold() in EXCLUDED_FILES or p.is_symlink() or not p.is_file(): continue
                 if p.resolve().is_relative_to(root): result[prefix+'/'+p.relative_to(root).as_posix()]=p
     return result
-
-
-def detect_game():
-    """Process presence only; not a validated game connection."""
-    if os.name != 'nt': return {'state':'unsupported','pid':None}
-    try:
-        result = subprocess.run(['tasklist','/FO','CSV','/NH'],capture_output=True,encoding='oem',errors='replace',timeout=6,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
-        if result.returncode: return {'state':'error','pid':None}
-        pids = [int(r[1]) for r in csv.reader(io.StringIO(result.stdout)) if len(r)>1 and r[0].lower() in ('pranexworld-dw3.exe','pranexworld dw3.exe') and r[1].isdigit()]
-        return {'state':'detected' if len(pids)==1 else 'multiple' if pids else 'waiting','pid':pids[0] if len(pids)==1 else None}
-    except (OSError, subprocess.SubprocessError, ValueError): return {'state':'error','pid':None}
 
 
 class Log:

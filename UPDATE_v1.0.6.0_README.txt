@@ -1,0 +1,7 @@
+Tamers Desk Beta v1.0.6.0 – Reader Core Stability
+
+Cumulative source update for v1.0.5.5 or later. Close Tamers Desk and extract into the existing source checkout, overwriting changed files. Run python main.py or Build_Windows_EXE.bat on Windows.
+
+Test: start Desk with the game already running. Check initial map, team and Bits, then fight or trigger a new event before changing maps. Verify the map remains explicitly historical until a new map event. Change maps, verify team continuity and last reported Bits. Restart game and check that old data does not reappear as current. Open Tools & Diagnostics > Developer Mode > Reader, export diagnostic ZIP. No special boss or multi-enemy fight required.
+
+Linux: 466 unit and 48 GUI tests passed. Windows and live game testing required. Native Reader remains unsupported for 0.2.7. No new native memory layouts, local data reader, full inventory, card or quest reader, continuous coordinates or persistent activity records in this release.

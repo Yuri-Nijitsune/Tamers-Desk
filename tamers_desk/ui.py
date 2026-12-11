@@ -75,8 +75,17 @@ class Desk:
         c.create_text(*self.xy(341,177),text=headline[:35],anchor='w',fill=TEXT,font=self.font(12,True))
         for i,r in enumerate(news[:4]):c.create_text(*self.xy(343,207+i*17),text='▪ '+r.get('title','')[:34],anchor='w',fill='#C6D9EB',font=self.font(9))
         if not news:c.create_text(*self.xy(343,208),text='Connect a news provider',anchor='w',fill=MUTED,font=self.font(9))
-        c.create_rectangle(*self.rect((0,528,887,563)),fill='#122847',outline='');conn=self.snapshot.get('connection',{});mode=self.snapshot.get('mode','offline');team=self.snapshot.get('team',[]) or [];status='DEMO MODE' if mode=='demo' else ('GAME CONNECTED' if conn.get('connected') else 'GAME DETECTED' if self.snapshot.get('reader_progress',{}).get('busy') else 'GAME DISCONNECTED');
-        c.create_text(*self.xy(15,536),text=status,anchor='w',font=self.font(10,True),fill=GOLD if mode=='demo' else MINT if conn.get('connected') else '#E590A9')
+        c.create_rectangle(*self.rect((0,528,887,563)),fill='#122847',outline='')
+        conn=self.snapshot.get('connection',{});mode=self.snapshot.get('mode','offline');team=self.snapshot.get('team',[]) or []
+        reader=self.snapshot.get('reader',{})
+        connected=reader.get('connection_validated',conn.get('connected'))
+        detected=reader.get('process_detected',self.snapshot.get('reader_progress',{}).get('busy'))
+        process=reader.get('process_discovery',{}).get('state')
+        unavailable={'installation_missing':'INSTALLATION MISSING','waiting':'NO CLIENT VISIBLE',
+                     'error':'DISCOVERY UNAVAILABLE','access_denied':'PROCESS ACCESS DENIED',
+                     'multiple':'MULTIPLE GAME CLIENTS'}
+        status='DEMO MODE' if mode=='demo' else 'LOG HISTORY' if mode=='log_history' else 'LOG EVENTS' if mode=='log' else 'GAME CONNECTED' if connected else 'GAME DETECTED' if detected else unavailable.get(process,'GAME DISCONNECTED')
+        c.create_text(*self.xy(15,536),text=status,anchor='w',font=self.font(10,True),fill=GOLD if mode=='demo' else MINT if connected else '#E590A9')
         c.create_text(*self.xy(175,536),text='Area: '+str(conn.get('area') or '—')[:28],anchor='w',font=self.font(9),fill='#C5DEF2');c.create_text(*self.xy(380,536),text='Team: '+(' / '.join(str(x.get('name','?')) for x in team) or '—')[:45],anchor='w',font=self.font(9),fill='#C5DEF2')
         unread=sum(r.get('id') not in self.state.data['read_news'] for r in news);c.create_text(*self.xy(690,536),text=f'News: {unread} unread',anchor='w',font=self.font(9),fill='#C5DEF2')
         msg=self.snapshot.get('status',{}).get('last_action') or self.status_message
@@ -110,7 +119,7 @@ class Desk:
         c=self.canvas;c.delete('pet');self.pets={};self.live_pet_photos={}
         for p,x,y in self.pet_positions():
             k=str(p.get('id',''));asset=p.get('asset') or str(p.get('name','')).lower();im=self.pet_photos.get(asset) if self.snapshot.get('mode')=='demo' else self.backend.image('digimon',p.get('name')) if hasattr(self.backend,'image') else None;tag='pet:'+k;xx,yy=self.xy(x,y);s=self.scale
-            if self.snapshot.get('mode')=='live' and hasattr(self.backend,'team_animation'):
+            if self.snapshot.get('mode') in ('live','log','log_history') and hasattr(self.backend,'team_animation'):
                 animated=self.backend.team_animation(p,'Idle',6,max(24,min(160,round(76*s))),time.monotonic()-self.clock if self.state.data['animations'] else 0)
                 if animated:im=animated
             if im:self.live_pet_photos[k]=im
@@ -203,17 +212,22 @@ class Desk:
         if new!=self.snapshot:
             old=self.snapshot;self.snapshot=new
             def identity(rows):return [(r.get('id'),r.get('name'),r.get('level'),r.get('asset'),r.get('species_id')) for r in rows or []]
-            if hasattr(self,'canvas') and (any(new.get(f)!=old.get(f) for f in ('mode','connection','news','status','image_revision')) or identity(new.get('team'))!=identity(old.get('team')) or bool(new.get('reader_progress',{}).get('busy'))!=bool(old.get('reader_progress',{}).get('busy'))):self.draw_desk()
+            reader_keys=('process_detected','connection_validated')
+            reader_changed=any(new.get('reader',{}).get(k)!=old.get('reader',{}).get(k) for k in reader_keys)
+            reader_changed=reader_changed or (new.get('reader',{}).get('process_discovery',{}).get('state')!=old.get('reader',{}).get('process_discovery',{}).get('state'))
+            if hasattr(self,'canvas') and (reader_changed or any(new.get(f)!=old.get(f) for f in ('mode','connection','news','status','image_revision')) or identity(new.get('team'))!=identity(old.get('team')) or bool(new.get('reader_progress',{}).get('busy'))!=bool(old.get('reader_progress',{}).get('busy'))):self.draw_desk()
             if new.get('reader_progress')!=old.get('reader_progress') and hasattr(self,'canvas'):self.draw_reader_progress()
-            deps={'Rankings':['rankings'],'News & Updates':['news'],'Activity Calendar':['activities','activity_test','activity_ready','activity_catalog_ready'],'Digipedia':['digimon','team','portrait_revision','world_revision'],'Inventory':['inventory'],'Quest Journal':['quests','journal_scope','quest_live_candidate'],'World Map':['map'],'Deckbox':['cards','boosters','deck_rules','card_collection'],'Tools & Diagnostics':['status','connection','modules','databases','logs','reader'],'Live Battle':['battle','connection'],'Team Zone':['team'],'Settings':[]}
+            deps={'Rankings':['rankings'],'News & Updates':['news'],'Activity Calendar':['activities','activity_test','activity_ready','activity_catalog_ready','log_battle_statistics','local_log'],'Digipedia':['digimon','team','portrait_revision','world_revision'],'Inventory':['inventory'],'Quest Journal':['quests','journal_scope','quest_live_candidate'],'World Map':['map'],'Deckbox':['cards','boosters','deck_rules','card_collection'],'Tools & Diagnostics':['status','connection','modules','databases','logs','reader','local_log'],'Live Battle':['battle','connection'],'Team Zone':['team'],'Settings':[]}
             for k,v in list(self.views.items()):
                 if k=='Settings':
                     if hasattr(v,'settings_status'):v.settings_status.configure(text=new.get('status',{}).get('last_action') or '')
                     continue
                 fields=deps.get(k,['team']);
                 changed=new.get('mode')!=old.get('mode') or any((identity(new.get(f))!=identity(old.get(f)) if f=='team' and k in ('Digipedia','Team Zone') else new.get(f)!=old.get(f)) for f in fields)
+                if k=='Live Battle':
+                    changed=changed or scanner_available(new)!=scanner_available(old)
                 if changed:v.refresh()
-                elif k=='Live Battle' and hasattr(self.backend,'image'):
+                elif k=='Live Battle' and scanner_available(new) and hasattr(self.backend,'image'):
                     name=(new.get('battle',{}).get('enemy') or {}).get('name');image=self.backend.image('enemy',name)
                     if getattr(v,'source_image',None) is not image:v.refresh()
         if not initial:self.poll_job=self.root.after(500,self.poll)
@@ -234,6 +248,14 @@ class Desk:
         if hasattr(self.backend,'close'):self.backend.close()
         self.root.destroy()
 
+def scanner_available(snapshot):
+    if snapshot.get('mode')=='log' and snapshot.get('local_log',{}).get('source')=='local_game_log':return True
+    reader=snapshot.get('reader',{})
+    if 'reader_components' not in reader:return True
+    components=reader['reader_components']
+    return isinstance(components,dict) and components.get('tech_scanner') in ('experimental','verified')
+
+
 class Scanner:
     """Fixed logical display; all contents scale as one unit. No data-driven resizing."""
     def __init__(self,app,w):
@@ -253,8 +275,10 @@ class Scanner:
         def ellipse(x,y,r,col,outline=''):return c.create_oval(*xy(x-r,y-r),*xy(x+r,y+r),fill=col,outline=outline)
         poly([(56,5),(304,5),(355,55),(355,396),(302,455),(58,455),(5,396),(5,55)],'#303D54','#8190A4',2)
         poly([(5,110),(17,110),(23,119),(23,204),(17,213),(5,213)],'#64878B','#94ADB0');poly([(355,110),(343,110),(337,119),(337,204),(343,213),(355,213)],'#64878B','#94ADB0')
-        text(64,29,'DIGIVICE',TEXT,15,bold=True);text(64,44,'TECH-SCANNER',MUTED,8);text(303,35,'×',TEXT,18,'center',True);rect(30,58,330,397,BG,BORDER);rect(31,59,329,86,PANEL);text(41,73,'LIVE BATTLE',MINT,10,bold=True)
-        d=self.app.snapshot.get('battle',{}) or {};state=d.get('state','offline');enemy=d.get('enemy') or {};mode=self.app.snapshot.get('mode');self.source_image=self.app.backend.image('enemy',enemy.get('name')) if hasattr(self.app.backend,'image') else None;text(318,73,state.upper(),GOLD,10,'e');ellipse(282,35,3,MINT if state!='offline' else '#FF4655')
+        text(64,29,'DIGIVICE',TEXT,15,bold=True);text(64,44,'TECH-SCANNER',MUTED,8);text(303,35,'×',TEXT,18,'center',True);rect(30,58,330,397,BG,BORDER);rect(31,59,329,86,PANEL);text(41,73,'LOG BATTLE' if self.app.snapshot.get('mode')=='log' else 'LIVE BATTLE',MINT,10,bold=True)
+        d=self.app.snapshot.get('battle',{}) or {}
+        if not scanner_available(self.app.snapshot):d={}
+        state=d.get('state','offline');enemy=d.get('enemy') or {};mode=self.app.snapshot.get('mode');self.source_image=self.app.backend.image('enemy',enemy.get('name')) if hasattr(self.app.backend,'image') else None;text(318,73,state.upper(),GOLD,10,'e');ellipse(282,35,3,MINT if state!='offline' else '#FF4655')
         if state=='active' and enemy:
             rect(41,97,120,180,PANEL,BORDER);
             if mode=='demo' and enemy.get('name')=='Numemon':
@@ -264,20 +288,20 @@ class Scanner:
                 if img:
                     limit=max(1,int(70*s));factor=max(1,math.ceil(max(img.width(),img.height())/limit));self.enemy_image=img.subsample(factor,factor) if factor>1 else img;c.create_image(*xy(80,138),image=self.enemy_image)
                 else:text(80,138,'SPRITE',MUTED,8,'center')
-            name=str(enemy.get('name','Unknown'));text(132,105,name[:17],TEXT,13 if len(name)>13 else 16,bold=True);text(318,105,'Lv.'+str(enemy.get('level','—')),GOLD,11,'e');text(132,125,f"{enemy.get('type','—')} · {enemy.get('stage','—')}"[:25],MUTED,9);text(318,125,str(enemy.get('status','—'))[:14],MINT,9,'e')
+            name=str(enemy.get('name','Unknown'));text(132,105,name[:17],TEXT,13 if len(name)>13 else 16,bold=True);text(318,105,('Zone Lv.'+str(enemy['encounter_level'])) if enemy.get('encounter_level') is not None else 'Lv.'+str(enemy.get('level') if enemy.get('level') is not None else '—'),GOLD,11,'e');text(132,125,str(enemy.get('model') or f"{enemy.get('type') or '—'} · {enemy.get('stage') or '—'}")[:25],MUTED,9);text(318,125,str(enemy.get('status','—'))[:14],MINT,9,'e')
             for i,(k,m,col) in enumerate([('hp','max_hp',MINT),('mp','max_mp',BLUE)]):
                 y=145+22*i;val=enemy.get(k);mx=enemy.get(m);text(132,y,k.upper(),col,10,bold=True);text(318,y,f'{val if val is not None else "—"} / {mx if mx else "—"}',TEXT,10,'e');rect(132,y+8,318,y+13,BORDER)
                 if isinstance(val,(int,float)) and isinstance(mx,(int,float)) and mx>0:rect(132,y+8,132+186*max(0,min(1,val/mx)),y+13,col)
-            text(41,194,'BATTLE STATS',MUTED,9,bold=True)
-            for i,(k,v) in enumerate(list(enemy.get('stats',{}).items())[:6]):
+            text(41,194,'STAT MODIFIERS · REPORTED' if enemy.get('stat_modifiers') else 'BATTLE STATS',MUTED,9,bold=True)
+            for i,(k,v) in enumerate(list((enemy.get('stat_modifiers') or enemy.get('stats',{})).items())[:6]):
                 x=41+i%3*94;y=205+i//3*22;rect(x,y,x+90,y+19,PANEL);text(x+5,y+9,str(k)[:6],MUTED,9);text(x+85,y+9,str(v)[:8],TEXT,10,'e')
             text(41,263,'RESISTANCES · STATIC RAW' if enemy.get('resistance_source') else 'RESISTANCES',MUTED,9,bold=True)
             for i,(k,v) in enumerate(list(enemy.get('resistances',{}).items())[:8]):
                 x=41+i%2*142;y=274+i//2*20;rect(x,y,x+136,y+17,PANEL);text(x+4,y+8,str(k)[:12],TEXT,9);text(x+132,y+8,str(v)[:11],GOLD,9,'e')
-            text(41,383,'DEMO · Enemy identified' if mode=='demo' else 'Reader candidate · live sample',MINT,9)
+            text(41,383,'DEMO · Enemy identified' if mode=='demo' else ('LOG · event HP, not continuous' if enemy.get('log_kind')=='event_report' else 'LOG · initial HP/MP, not live') if mode=='log' else 'Reader candidate · live sample',MINT,9)
         else:
             for r in [20,40,60,80]:ellipse(180,204,r,'','#294a48')
-            text(180,204,'+' if state!='offline' else '×',MINT,25,'center');text(180,317,'AWAITING BATTLE' if state!='offline' else 'SIGNAL LOST',MINT if state!='offline' else GOLD,13,'center',True);text(180,339,'Reader disabled · Reload to enable' if d.get('enabled') is False else 'Waiting for game data',MUTED,9,'center')
+            text(180,204,'+' if state!='offline' else '×',MINT,25,'center');text(180,317,'OPPONENT UNKNOWN' if mode=='log' and state=='active' else 'AWAITING BATTLE' if state!='offline' else 'SIGNAL LOST',MINT if state!='offline' else GOLD,13,'center',True);text(180,339,'Reader disabled · Reload to enable' if d.get('enabled') is False else 'Waiting for game data',MUTED,9,'center')
         poly([(106,411),(254,411),(263,420),(263,431),(254,440),(106,440),(97,431),(97,420)],'#43576A','#71869A');text(180,425,'RELOAD BATTLE',TEXT,10,'center',True);text(302,424,'◢',MUTED,16,'center')
     def press(self,e):
         x=(e.x-self.o[0])/self.s;y=(e.y-self.o[1])/self.s

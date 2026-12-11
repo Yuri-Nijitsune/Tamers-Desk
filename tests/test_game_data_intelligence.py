@@ -84,6 +84,15 @@ class GameDataIntelligence(unittest.TestCase):
         self.assertIsNone(evidence['catalog_version'])
         self.assertEqual(modules, {})
 
+    def test_027_selects_compatible_v18_over_v62_and_v70(self):
+        source = snapshots(CURRENT)
+        source.update([catalog(18, CURRENT, objetos=[])])
+        report, modules = catalog_source.select(source)
+        self.assertEqual(report['catalog_version'], 18)
+        self.assertEqual(report['compatibility'], 'verified')
+        self.assertEqual(modules['objetos']['registros'], [])
+        self.assertFalse(report['signature_verified'])
+
     def test_missing_invalid_and_conflicting_fingerprints(self):
         s = snapshots(OLD)
         del s['kit.json']

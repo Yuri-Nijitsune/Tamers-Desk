@@ -6,17 +6,11 @@ il2cpp_class_get_static_field_data (RVA 0x2450); actual contents are runtime can
 Never initialize classes, invoke methods, or search for credentials.
 """
 from . import live
+from .reader_profiles.historical import STATIC_FIELDS, STATIC_SLOTS
 
 # RVA in GameAssembly.dll, metadata usage encoding, expected namespace.
 # Only enabled by the exact build fingerprint (both supplied binary SHA256s).
-SLOTS={
- 'ClienteOnline':(0x3a8f688,0x2000971d,b'Dw3.Online'),
- 'ServiciosColeccionCartas':(0x3a9bcb8,0x2000e3f3,b'Dw3.Cartas.Nucleo'),
- 'AlmacenCartas':(0x3a77578,0x20008b4f,b'Dw3.Cartas.Nucleo'),
- 'PeleaCartasCampo':(0x3a7a9f8,0x2000d2d9,b'Dw3.Cartas'),
- 'ReporteBugHud':(0x3a90270,0x2000de93,b'Dw3.Hud'),
-}
-STATIC_FIELDS=0xb8
+SLOTS={name:(rva,token,namespace) for name,rva,token,namespace in STATIC_SLOTS}
 
 def typed(mem,p,name,namespace):
     return bool(live.valid_pointer(p) and live.class_named(mem,live.u64(mem,p),name,namespace))
@@ -26,6 +20,7 @@ class StaticRoots:
     def tick(self,mem,root,field,stop):
         if not stop.is_set() and self.module is None:self.module=live.module_span(mem)
     def klass(self,mem,name):
+        if live.reader_build.for_memory(mem) is not live.reader_build.HISTORICAL:return 0,'unsupported_build'
         if not self.module:return 0,'module_unavailable'
         base,size=self.module;rva,token,namespace=SLOTS[name]
         if rva+8>size:return 0,'slot_outside_module'

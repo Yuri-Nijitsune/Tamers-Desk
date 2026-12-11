@@ -18,7 +18,7 @@ class WorldTests(unittest.TestCase):
         g=w.project(fixture(),'en',{})['maps']['0x200'];self.assertEqual(g['connections'],['0x201']);self.assertEqual(len(g['markers']),1);self.assertEqual(g['markers'][0]['kind'],'Tree');im=Image.new('L',(8,6));im.putpixel((1,2),32);im.putpixel((6,2),32);points=w.mask_markers(im,g['mask'],8,6);self.assertEqual(len(points),1);self.assertIn(points[0]['x'],(1,6));self.assertEqual(points[0]['z'],2);im.putpixel((0,0),32);self.assertEqual(w.mask_markers(im,g['mask'],8,6),[])
         s={'personal_data':{'flags':{'test':True}},'personal_report':{'flags':'stable_candidate'}};self.assertEqual(len(w.public_geometry(g,s,False)['markers']),1);r=w.public_geometry(g,s,True);self.assertEqual(len(r['markers']),2);self.assertNotIn('gated',r);self.assertNotIn('mask',r)
     def test_positions_fail_closed(self):
-        mem=Mock();mem.read.return_value=struct.pack('<iffi',2,1.5,2.25,3);binding=('0x200',0x1000)
+        mem=Mock(reader_profile=p.live.reader_build.HISTORICAL);mem.read.return_value=struct.pack('<iffi',2,1.5,2.25,3);binding=('0x200',0x1000)
         with patch.object(p.live,'active_binding',return_value=binding),patch.object(p.live,'u64',return_value=0x2000),patch.object(p.live,'class_named',return_value=True):
             self.assertEqual(p.sample(mem,(1,2),binding,set())['x'],1.5);mem.read.return_value=struct.pack('<iffi',2,float('nan'),1,3);self.assertIsNone(p.sample(mem,(1,2),binding,set()))
         with patch.object(p.live,'active_binding',return_value=None):self.assertIsNone(p.sample(mem,(1,2),binding,set()))

@@ -69,7 +69,7 @@ def quest_flag_evidence(quest,profiles):
             if not all(fl.get(f) is True for f in expected):continue
             if not all(type(ob.get('dw3:obj:0x'+format(int(r['id'].split(':')[1]),'X'))) is int and ob['dw3:obj:0x'+format(int(r['id'].split(':')[1]),'X')]>=r['required'] for r in payment):continue
             derived=expected;break
-    return {'accepted_flag':prefix+'_aceptada' if prefix+'_aceptada' in flags else None,'claimed_flag':prefix+'_cobrada' if prefix+'_cobrada' in flags else None,'explicit_objective_flags':objectives,'profile_payment_gate_flags':derived,'profile_flags':sorted(flags)}
+    return {'flag_prefix':prefix,'accepted_flag':prefix+'_aceptada' if prefix+'_aceptada' in flags else None,'claimed_flag':prefix+'_cobrada' if prefix+'_cobrada' in flags else None,'explicit_objective_flags':objectives,'profile_payment_gate_flags':derived,'profile_flags':sorted(flags)}
 
 
 def project(sources,language):

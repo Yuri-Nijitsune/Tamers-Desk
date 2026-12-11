@@ -69,7 +69,7 @@ class ActivityIntelligence:
         if self.session!=session:self._switch(session)
         if not enabled or not self.scope:
             if self.current:self._finish('interrupted','reader disabled or unavailable')
-            self.baseline=None;self.status='Reader unavailable';return
+            self.baseline=None;self.online={};self.status='Reader unavailable';return
         if sample_id is not None and sample_id==self.last_sample:return
         self.last_sample=sample_id
         if s.get('state')!='live_candidate' or s.get('validation')!='campo_root_crosscheck':return

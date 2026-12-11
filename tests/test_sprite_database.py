@@ -49,6 +49,16 @@ class PersistentSpriteDatabase(unittest.TestCase):
             base=Path(d);db,rel=self.setup(base);s=Sprites(None,db);s.sync(base,'a');other='root/datos/sprites/A001OTHER_100/sprite.json';s.atlases['a001other']=other
             self.assertEqual(s.ordered_atlases('m145vmon'),[rel,other]);self.assertEqual(s.manual,{})
 
+    def test_reported_enemy_model_disambiguates_only_exact_local_alias(self):
+        with tempfile.TemporaryDirectory() as d:
+            base=Path(d);db,rel=self.setup(base);s=Sprites(None,db);s.sync(base,'a')
+            s.index[('enemy','same name')]=None
+            with patch('companion.sprites.atlas_spec',return_value=(base/'atlas.png',(0,0,2,2))),patch.object(s,'render_image',return_value='sprite') as render:
+                self.assertEqual(s.image(base,'a','enemy','Same name',64,expected_model='P007VMON_110'),'sprite')
+                self.assertIsNone(s.image(base,'a','enemy','Same name',64,expected_model='M999OTHER'))
+                self.assertIsNone(s.image(base,'a','enemy','Same name',64,expected_model='P007VMON_111'))
+                render.assert_called_once()
+
     def test_connection_closes_after_success(self):
         with tempfile.TemporaryDirectory() as d:
             path=Path(d)/'close.sqlite3'

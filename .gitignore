@@ -3,12 +3,14 @@
 __pycache__/
 *.pyc
 .venv/
+.buildenv/
 venv/
 .pytest_cache/
 
 # Build outputs
 /build/
 /dist/
+/release/
 *.exe
 *.zip
 

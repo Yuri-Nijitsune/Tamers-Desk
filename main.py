@@ -1,4 +1,4 @@
-"""Tamers Desk Beta v1.0.5 entry point."""
+"""Tamers Desk Beta v1.1.2 entry point."""
 import argparse
 import sys
 from companion import APP_NAME, DISPLAY_VERSION

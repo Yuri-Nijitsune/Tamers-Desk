@@ -75,6 +75,8 @@ ROWS={
  'update':('Update database','Datenbank aktualisieren','Actualizar base de datos','Atualizar banco de dados'),
  'team':('My team','Mein Team','Mi equipo','Minha equipe'),
  'waiting':('Waiting for game','Warte auf Spiel','Esperando al juego','Aguardando o jogo'),
+ 'installation_missing':('Game installation not found','Spielinstallation nicht gefunden','Instalación del juego no encontrada','Instalação do jogo não encontrada'),
+ 'access_denied':('Game process access denied','Zugriff auf Spielprozess verweigert','Acceso al proceso del juego denegado','Acesso ao processo do jogo negado'),
  'detected':('Game detected · live reader pending','Spiel erkannt · Live-Reader ausstehend','Juego detectado · lector pendiente','Jogo detectado · leitor pendente'),
  'multiple':('Multiple game processes','Mehrere Spielprozesse','Varios procesos del juego','Vários processos do jogo'),
  'error':('Process detection failed','Prozesserkennung fehlgeschlagen','Error de detección del proceso','Falha ao detectar processo'),

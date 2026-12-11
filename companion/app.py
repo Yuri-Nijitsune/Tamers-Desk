@@ -9,7 +9,7 @@ from pathlib import Path
 from . import VERSION, APP_NAME, window_title
 from .core import *
 from .locale import t, LANGUAGES
-from . import live, knowledge, observations, digi_api, beta_features
+from . import live, knowledge, observations, digi_api, beta_features, process_discovery
 from .sprites import Sprites, asset_report
 
 BG='#101826'; PANEL='#1c293b'; FG='#e9eef6'; MUTED='#aab9ce'; ACCENT='#72b5ff'
@@ -21,6 +21,7 @@ class App:
         self.started_at=time.monotonic();self.startup_metrics={};self.cached_start=False;self.import_started=None
         self.root=root; self.home=home; self.cfg=read_config(home); self.log=Log(home,self.cfg); self.db=Catalog(home); self.events=queue.Queue(); self.demo=False; self.battle=False; self.catalog_map=None; self.selected=None; self.reports=[]; self.updating=False; self.detecting=False; self.process='waiting'; self.db_status=''; self.last_scan=float('-inf'); self.last_detect=0; self.last_process=None; self.closed=False
         self.worker=None; self.retired_workers=[]; self.live_generation=0; self.live_state={"state":"idle"}; self.live_at=0; self.live_next=0; self.reader_key=None; self.live_history=[]; self.live_signature=None; self.last_team=[]; self.observation_seen=set(); self.observation_error=False
+        self.last_connection_attempt=None;self.last_successful_observation=None
         try:
             self.reports=load_json(home/'translation_reports.json')
             if not isinstance(self.reports,list): self.reports=[]
@@ -484,7 +485,7 @@ class App:
         elif state in ('checking_build','connecting'):
             mode='indeterminate';detail=self.tr('scan_preparing')
         elif state in ('recovering','unavailable','disconnected'):
-            detail=self.tr('scan_interrupted') if state=='disconnected' else self.tr('scan_not_ready')
+            detail=live.reader_build.unsupported_message(s) or (self.tr('scan_interrupted') if state=='disconnected' else self.tr('scan_not_ready'))
         bar=self.reader_progress
         if str(bar.cget('mode'))!=mode:
             bar.stop();bar.configure(mode=mode,value=0)
@@ -663,13 +664,12 @@ class App:
             try: kind,value=self.events.get_nowait()
             except queue.Empty: break
             if kind=='process':
-                self.detecting=False; self.process=value['state']; self.status.configure(text=self.tr('demo') if self.demo else self.tr(self.process))
-                if value!=self.last_process:
-                    self.stop_reader(); self.log.event('process_state',**value); self.last_process=value; self.live_next=0
-                    self.refresh_live()
+                self.detecting=False
+                game,value=value
+                if game==self.cfg['game_dir']:self.apply_process(value)
             elif kind=='reader':
                 generation,snapshot,emitted=value
-                if generation==self.live_generation and (snapshot.get('state')!='live_candidate' or time.monotonic()-emitted<2.5) and (not snapshot.get('battle_enemy') or time.monotonic()-emitted<2.5):self.apply_reader(snapshot)
+                if generation==self.live_generation:self.apply_reader(snapshot,observed_at=emitted)
             elif kind in ('digi_progress','digi_done'):self.digi_event(kind,value)
             elif kind=='progress': self.db_label.configure(text=f'{self.tr("scan")} {value[0]}/{value[1]}')
             elif kind=='updated':
@@ -686,24 +686,75 @@ class App:
             elif kind=='failed':
                 self.startup_metrics.setdefault('first_import_error',value.get('reason'));self.cached_start=False;self.updating=False; self.db_status=self.tr('db_fail'); self.db_label.configure(text=self.db_status); self.log.event('database_update_failed',**value)
         n=time.monotonic()
-        if (self.live_state.get('state')=='live_candidate' or self.live_state.get('battle_enemy')) and n-self.live_at>=2.5:
-            self.apply_reader(dict(state='recovering',reason='sample_expired',profile=live.PROFILE))
+        if (self.live_state.get('state')=='live_candidate' or self.live_state.get('battle_enemy') or self.live_state.get('display_map_id')) and n-self.live_at>=live.reader_build.SAMPLE_MAX_AGE:
+            evidence={key:self.live_state[key] for key in live.reader_build.BUILD_REPORT_KEYS if key in self.live_state}
+            self.apply_reader(dict(evidence,state='recovering',reason='sample_expired',profile=live.PROFILE))
         if n-self.last_detect>=3 and not self.detecting:
-            self.last_detect=n; self.detecting=True; threading.Thread(target=lambda:self.events.put(('process',detect_game())),daemon=True).start()
+            self.last_detect=n; self.detecting=True
+            game=self.cfg['game_dir']
+            threading.Thread(target=lambda:self.events.put(('process',(game,detect_game(game)))),daemon=True).start()
         if self.cfg['auto_update'] and self.cfg['configured'] and not self.updating and n-self.last_scan>=120: self.update(force_full=False)
         self.ensure_reader(n)
         self.after_tick=self.root.after(250,self.tick)
+    def apply_process(self,result):
+        previous=self.last_process or {}
+        if process_discovery.selected_identity(previous)!=process_discovery.selected_identity(result):
+            self.stop_reader();self.live_next=0
+        self.last_process=result;self.process=result['state']
+        self.status.configure(text=self.tr('demo') if self.demo else self.tr(self.process))
+        fields=('state','reason','pid','created','candidates','launchers','winerror')
+        if any(previous.get(k)!=result.get(k) for k in fields):
+            self.log.event('process_state',state=self.process,reason=result.get('reason'),pid=result.get('pid'),
+                           candidates=len(result.get('candidates',[])),windows_session_id=result.get('session_id'))
+            self.refresh_live()
+
+    def runtime_report(self):
+        info=self.last_process or {}
+        sample=self.live_state
+        reason=sample.get('reason')
+        state=sample.get('state')
+        connected=bool(self.cfg['configured'] and not self.demo and self.process=='detected' and state=='live_candidate' and sample.get('map_id')
+                       and sample.get('validation')=='campo_root_crosscheck'
+                       and 0<=time.monotonic()-self.live_at<live.reader_build.SAMPLE_MAX_AGE)
+        components=sample.get('reader_components') or dict.fromkeys(live.reader_build.COMPONENTS,'untested')
+        if reason in ('unsupported_assembly','unsupported_build'):compatibility='unsupported'
+        elif reason=='catalog_build_mismatch':compatibility='catalog_build_mismatch'
+        elif any(v in ('experimental','verified') for v in components.values()):compatibility='supported_profile'
+        else:compatibility='unestablished'
+        connection='connected' if connected else 'stale' if reason=='sample_expired' or state=='live_candidate' else state
+        evidence={key:dict(item) for key,item in sample.get('reader_evidence',{}).items()}
+        for item in evidence.values():
+            if item['enabled'] and connection in ('stale','unavailable','disconnected'):
+                status=live.reader_build.Status.STALE if connection=='stale' else live.reader_build.Status.UNAVAILABLE
+                item['runtime_status']=status.value
+        return dict(configured_installation=self.cfg['data_dir'] or None,
+                    configured_client_folder=self.cfg['game_dir'] or None,
+                    process_discovery=dict(info,state=self.process),
+                    process_detected=self.process=='detected',connection_validated=connected,
+                    reader_connection=connection,build_fingerprint=sample.get('build'),
+                    build_compatibility=compatibility,reader_components=components,
+                    reader_evidence=evidence,metadata_version=sample.get('metadata_version'),
+                    last_successful_observation=self.last_successful_observation,
+                    last_connection_attempt=self.last_connection_attempt,
+                    unavailable_reason=reason or info.get('reason'))
+
     def stop_reader(self):
         if self.worker:
             self.worker.close();self.retired_workers.append(self.worker)
         self.worker=None; self.live_generation+=1;self.live_state={'state':'idle'};self.live_at=0;self.live_signature=None;self.reader_key=None;self.last_team=[]
-    def apply_reader(self,snapshot):
+    def apply_reader(self,snapshot,*,observed_at=None):
+        now_tick=time.monotonic()
+        if observed_at is not None and (snapshot.get('state')=='live_candidate' or snapshot.get('battle_enemy') or snapshot.get('display_map_id')):
+            if not 0<=now_tick-observed_at<live.reader_build.SAMPLE_MAX_AGE:return
+        snapshot=live.reader_build.filter_observations(snapshot)
         if not self.cfg['battle_enabled'] or snapshot.get('battle_revision',self.battle_revision)!=self.battle_revision:snapshot=self.without_battle(snapshot)
-        self.live_at=time.monotonic();self.live_state=snapshot
+        self.live_at=now_tick if observed_at is None else observed_at;self.live_state=snapshot
         if snapshot.get('state')=='live_candidate':
             if snapshot.get('map_id'):self.startup_metrics.setdefault('first_map_s',round(self.live_at-self.started_at,3))
             if snapshot.get('party'):self.startup_metrics.setdefault('first_team_s',round(self.live_at-self.started_at,3))
-        if snapshot.get('state') in ('idle','checking_build','disconnected','unavailable') or snapshot.get('reason') in ('ambiguous_objects','save_binding_changed'):self.last_team=[]
+            if snapshot.get('map_id') and snapshot.get('validation')=='campo_root_crosscheck':
+                self.last_successful_observation=now()
+        if not live.reader_build.permits(snapshot,'live_team_tracker') or snapshot.get('state') in ('idle','checking_build','disconnected','unavailable') or snapshot.get('reason') in ('ambiguous_objects','save_binding_changed'):self.last_team=[]
         elif snapshot.get('state')=='live_candidate' and snapshot.get('party'):self.last_team=snapshot['party']
         new_observation=False
         key=observations.sample_key(snapshot) if not self.demo and not self.updating else None
@@ -732,13 +783,17 @@ class App:
         if n<self.live_next:return
         self.live_next=n+15
         try:
+            if (self.worker and self.worker.rejected_stamp is not None
+                    and self.worker.pid==self.last_process['pid']
+                    and self.worker.game==Path(self.cfg['game_dir'])
+                    and self.worker.rejected_stamp==live.stamps(self.worker.game)):
+                return
             info=self.db.info();known=live.catalog_stages(self.db)
-            if not known or not info.get('game_build'):
-                self.apply_reader(dict(state='unavailable',reason='catalog_required',profile=live.PROFILE));return
             self.live_generation+=1;generation=self.live_generation
             from .map_battle import profile_for
-            db=self.db;build=info['game_build']
-            self.worker=live.LiveWorker(self.last_process['pid'],self.cfg['game_dir'],known,info['game_build'],lambda snap:self.events.put(('reader',(generation,snap,time.monotonic()))),profile_path=self.home/'reader_class_slots.json',battle_enabled=self.cfg['battle_enabled'],battle_revision=self.battle_revision,map_profile_provider=lambda stage:profile_for(db,build,stage))
+            db=self.db;build=info.get('game_build')
+            self.last_connection_attempt=now()
+            self.worker=live.LiveWorker(self.last_process['pid'],self.cfg['game_dir'],known,build,lambda snap:self.events.put(('reader',(generation,snap,time.monotonic()))),profile_path=self.home/'reader_class_slots.json',battle_enabled=self.cfg['battle_enabled'],battle_revision=self.battle_revision,map_profile_provider=lambda stage:profile_for(db,build,stage),expected_creation=self.last_process.get('created'))
             self.startup_metrics.setdefault('first_reader_started_s',round(time.monotonic()-self.started_at,3))
             self.worker.start()
         except (OSError,ValueError,sqlite3.Error) as e:self.apply_reader(dict(state='unavailable',reason=type(e).__name__,profile=live.PROFILE))
@@ -872,6 +927,7 @@ class App:
             if not valid_nickname(self.cfg['nickname']): messagebox.showerror(APP_NAME,self.tr('nickname_invalid'),parent=win); return
             desc.edit_modified(False); snapshot.clear(); snapshot.update(self.log.package(dict(database=self.db.info(),process_state=self.process,reader_state=self.live_state.get('state','idle'),demo=self.demo,battle_enabled=self.cfg['battle_enabled'],ui_refresh=dict(self.ui_counts),sprite_view={'team_images':sum(bool(getattr(f.image_label,'image',None)) for f in self.team_sprites),'enemy_image':bool(self.cfg['battle_enabled'] and hasattr(self,'enemy_sprite') and getattr(self.enemy_sprite.image_label,'image',None))}),desc.get('1.0','end-1c'),self.reports));
             snapshot['reader_report.json']=dump(dict(profile=live.PROFILE,latest={k:v for k,v in self.live_state.items() if k not in ('party','battle_enemy','personal_bits','card_collection','personal_data','player_position')},history=self.live_history,battle_reader='experimental_passive_counter_observer',party_reader='experimental'))
+            snapshot['runtime_report.json']=dump(self.runtime_report())
             snapshot['diagnostic_summary.json']=dump(beta_features.summary(snapshot,self.log.session_id,self.startup_metrics))
             if include_observed.get():
                 snapshot['observed_encounters.json']=dump(self.db.observation_export())
